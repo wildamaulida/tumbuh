@@ -19,12 +19,36 @@ const ago = (sqlTime) => {
 };
 
 /** Ringkasan statistik program. `program` opsional untuk memfilter satu program. */
-export function computeStats({ program = "", months = 6 } = {}) {
-  const where = program ? "WHERE program = ?" : "";
+export async function computeStats({ program = "", months = 6 } = {}) {
   const args = program ? [program] : [];
-  const people = db.prepare(`SELECT * FROM beneficiaries ${where}`).all(...args);
-  const total = people.length;
   const now = new Date();
+  const since = new Date(now.getFullYear(), now.getMonth() - (months - 1), 1);
+  // Semua data diambil sekaligus (paralel) agar cepat walau database ada di server lain (Turso).
+  const [allB, allCheckins, programRows, alertRows, followRow, baselineRows, counts, recent] = await Promise.all([
+    db.prepare("SELECT * FROM beneficiaries").all(),
+    db.prepare("SELECT beneficiary_id, income_change, created_at FROM checkins WHERE created_at >= ?").all(since.toISOString().replace("T", " ").slice(0, 19)),
+    db.prepare("SELECT * FROM programs ORDER BY id").all(),
+    db.prepare(`SELECT * FROM alerts WHERE reviewed = 0 ${program ? "AND program = ?" : ""} ORDER BY CASE severity WHEN 'Kritis' THEN 0 WHEN 'Sedang' THEN 1 ELSE 2 END, detected DESC`).all(...args),
+    db.prepare(`SELECT COUNT(*) AS n FROM followups WHERE status != 'COMPLETED' ${program ? "AND program = ?" : ""}`).get(...args),
+    db.prepare("SELECT DISTINCT beneficiary_id FROM baselines").all(),
+    db.prepare(`SELECT
+      (SELECT COUNT(*) FROM programs) AS programs,
+      (SELECT COUNT(*) FROM programs WHERE status = 'Aktif') AS activePrograms,
+      (SELECT COUNT(*) FROM users WHERE role = 'field' AND status = 'Aktif') AS officers,
+      (SELECT COUNT(*) FROM checkins) AS checkins,
+      (SELECT COUNT(*) FROM checkins WHERE review_status = 'Menunggu Review') AS pendingReviews,
+      (SELECT COUNT(*) FROM indicators WHERE status != 'Aktif') AS pendingIndicators,
+      (SELECT COUNT(*) FROM indicators WHERE status = 'Aktif') AS validIndicators,
+      (SELECT COUNT(*) FROM indicators) AS indicators,
+      (SELECT COUNT(*) FROM beneficiaries WHERE consent_date IS NOT NULL) AS consented,
+      (SELECT COUNT(*) FROM beneficiaries) AS beneficiaries,
+      (SELECT COUNT(*) FROM users WHERE status = 'Aktif' AND role != 'beneficiary') AS activeUsers,
+      (SELECT COUNT(*) FROM users WHERE role != 'beneficiary') AS staff,
+      (SELECT COUNT(*) FROM users WHERE status != 'Aktif' AND role != 'beneficiary') AS inactiveUsers`).get(),
+    db.prepare("SELECT * FROM audit_log ORDER BY id DESC LIMIT 4").all(),
+  ]);
+  const people = program ? allB.filter((b) => b.program === program) : allB;
+  const total = people.length;
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
   const cutoffLate = new Date(now.getTime() - 35 * 86400000).toISOString().slice(0, 10);
 
@@ -36,9 +60,7 @@ export function computeStats({ program = "", months = 6 } = {}) {
 
   // Tren bulanan: % check-in dengan pendapatan meningkat per bulan
   const ids = new Set(people.map((p) => p.id));
-  const since = new Date(now.getFullYear(), now.getMonth() - (months - 1), 1);
-  const checkins = db.prepare("SELECT beneficiary_id, income_change, created_at FROM checkins WHERE created_at >= ?")
-    .all(since.toISOString().replace("T", " ").slice(0, 19)).filter((c) => ids.has(c.beneficiary_id));
+  const checkins = allCheckins.filter((c) => ids.has(c.beneficiary_id));
   const monthly = [];
   for (let i = 0; i < months; i++) {
     const m = new Date(since.getFullYear(), since.getMonth() + i, 1);
@@ -53,8 +75,8 @@ export function computeStats({ program = "", months = 6 } = {}) {
   const scheduled = Math.max(0, total - done - late);
   const onTime = pct(people.filter((p) => p.last_checkin && p.last_checkin >= cutoffLate).length, total);
 
-  const programs = db.prepare("SELECT * FROM programs ORDER BY id").all().map((pr) => {
-    const list = db.prepare("SELECT * FROM beneficiaries WHERE program = ?").all(pr.name);
+  const programs = programRows.map((pr) => {
+    const list = allB.filter((b) => b.program === pr.name);
     const n = list.length;
     const story = list.find((b) => b.trend === "Membaik") || list[0];
     return {
@@ -68,10 +90,9 @@ export function computeStats({ program = "", months = 6 } = {}) {
     };
   });
 
-  const alertRows = db.prepare(`SELECT * FROM alerts WHERE reviewed = 0 ${program ? "AND program = ?" : ""} ORDER BY CASE severity WHEN 'Kritis' THEN 0 WHEN 'Sedang' THEN 1 ELSE 2 END, detected DESC`).all(...args);
-  const openFollowups = db.prepare(`SELECT COUNT(*) AS n FROM followups WHERE status != 'COMPLETED' ${program ? "AND program = ?" : ""}`).get(...args).n;
+  const openFollowups = followRow.n;
+  const withBaseline = new Set(baselineRows.map((r) => r.beneficiary_id));
   const newThisMonth = people.filter((p) => new Date(p.created_at.replace(" ", "T") + "Z") >= monthStart).length;
-  const count = (sql) => db.prepare(sql).get().n;
 
   return {
     program: program || "Semua Program",
@@ -80,32 +101,32 @@ export function computeStats({ program = "", months = 6 } = {}) {
     total, byStatus, byTrend, initialByStatus, movedUp, movedUpPct: pct(movedUp, total),
     improvingPct: pct(byTrend.Membaik, total), stagnantPct: pct(byTrend.Stagnan, total), decliningPct: pct(byTrend.Menurun, total),
     independent: byStatus.Mandiri + byStatus.Muzaki, newThisMonth, onTime,
-    baselinePct: pct(people.filter((p) => db.prepare("SELECT 1 FROM baselines WHERE beneficiary_id = ?").get(p.id)).length, total),
+    baselinePct: pct(people.filter((p) => withBaseline.has(p.id)).length, total),
     consentPct: pct(people.filter((p) => p.consent_date).length, total),
-    pendingReviews: db.prepare("SELECT COUNT(*) AS n FROM checkins WHERE review_status = 'Menunggu Review'").get().n,
+    pendingReviews: counts.pendingReviews,
     monitoring: { due: total, done, scheduled, late, donePct: pct(done, total) },
     monthly, programs,
     alerts: { open: alertRows.length, critical: alertRows.filter((a) => a.severity === "Kritis").length, followups: openFollowups,
       latest: alertRows.slice(0, 3).map((a) => ({ id: a.id, reason: a.reason, name: a.name, program: a.program, severity: a.severity, icon: a.icon, when: fmtDate(a.detected) })) },
     institution: {
-      programs: count("SELECT COUNT(*) AS n FROM programs"), activePrograms: count("SELECT COUNT(*) AS n FROM programs WHERE status = 'Aktif'"),
-      officers: count("SELECT COUNT(*) AS n FROM users WHERE role = 'field' AND status = 'Aktif'"),
-      checkins: count("SELECT COUNT(*) AS n FROM checkins"),
-      pendingIndicators: count("SELECT COUNT(*) AS n FROM indicators WHERE status != 'Aktif'"),
-      consentPct: pct(count("SELECT COUNT(*) AS n FROM beneficiaries WHERE consent_date IS NOT NULL"), count("SELECT COUNT(*) AS n FROM beneficiaries")),
-      verifiedPct: pct(count("SELECT COUNT(*) AS n FROM users WHERE status = 'Aktif' AND role != 'beneficiary'"), count("SELECT COUNT(*) AS n FROM users WHERE role != 'beneficiary'")),
-      validatedPct: pct(count("SELECT COUNT(*) AS n FROM indicators WHERE status = 'Aktif'"), count("SELECT COUNT(*) AS n FROM indicators")),
-      inactiveUsers: count("SELECT COUNT(*) AS n FROM users WHERE status != 'Aktif' AND role != 'beneficiary'"),
-      recentActivity: db.prepare("SELECT * FROM audit_log ORDER BY id DESC LIMIT 4").all().map((a) => ({ actor: a.actor, action: a.action, target: a.target, when: ago(a.created_at) })),
+      programs: counts.programs, activePrograms: counts.activePrograms,
+      officers: counts.officers,
+      checkins: counts.checkins,
+      pendingIndicators: counts.pendingIndicators,
+      consentPct: pct(counts.consented, counts.beneficiaries),
+      verifiedPct: pct(counts.activeUsers, counts.staff),
+      validatedPct: pct(counts.validIndicators, counts.indicators),
+      inactiveUsers: counts.inactiveUsers,
+      recentActivity: recent.map((a) => ({ actor: a.actor, action: a.action, target: a.target, when: ago(a.created_at) })),
     },
   };
 }
 
 /** Dataset ekspor: { title, subtitle, sheets: [{ name, headers, rows }] } */
-export function buildExport(kind, { program = "", id = "" } = {}) {
+export async function buildExport(kind, { program = "", id = "" } = {}) {
   const generated = `Dibuat ${fmtDate(new Date().toISOString())}`;
   if (kind === "report") {
-    const s = computeStats({ program });
+    const s = await computeStats({ program });
     return {
       title: "Laporan Dampak Program Zakat Produktif", subtitle: `${s.program} · ${s.periodLabel} · ${generated}`, stats: s,
       sheets: [
@@ -121,22 +142,22 @@ export function buildExport(kind, { program = "", id = "" } = {}) {
     };
   }
   if (kind === "beneficiaries") {
-    const rows = db.prepare(`SELECT * FROM beneficiaries ${program ? "WHERE program = ?" : ""} ORDER BY id`).all(...(program ? [program] : []));
+    const rows = (await db.prepare(`SELECT * FROM beneficiaries ${program ? "WHERE program = ?" : ""} ORDER BY id`).all(...(program ? [program] : [])));
     return { title: "Direktori Mustahik", subtitle: `${program || "Semua Program"} · ${rows.length} data · ${generated}`,
       sheets: [{ name: "Mustahik", headers: ["ID", "Nama", "Program", "Status", "Tren", "Check-in terakhir", "Pendamping"],
         rows: rows.map((b) => [b.id, b.name, b.program, b.status, b.trend, fmtDate(b.last_checkin), b.officer || "-"]) }] };
   }
   if (kind === "audit") {
-    const rows = db.prepare("SELECT * FROM audit_log ORDER BY id DESC LIMIT 2000").all();
+    const rows = (await db.prepare("SELECT * FROM audit_log ORDER BY id DESC LIMIT 2000").all());
     return { title: "Audit Log", subtitle: `${rows.length} aktivitas · ${generated}`,
       sheets: [{ name: "Audit", headers: ["Waktu (UTC)", "Pengguna", "Aktivitas", "Data terdampak", "Status"],
         rows: rows.map((a) => [a.created_at, a.actor, a.action, a.target, a.status]) }] };
   }
   if (kind === "journey") {
-    const b = db.prepare("SELECT * FROM beneficiaries WHERE id = ?").get(id);
+    const b = (await db.prepare("SELECT * FROM beneficiaries WHERE id = ?").get(id));
     if (!b) return null;
-    const checkins = db.prepare("SELECT * FROM checkins WHERE beneficiary_id = ? ORDER BY created_at DESC").all(id);
-    const interventions = db.prepare("SELECT * FROM interventions WHERE beneficiary_id = ? ORDER BY date DESC").all(id);
+    const checkins = (await db.prepare("SELECT * FROM checkins WHERE beneficiary_id = ? ORDER BY created_at DESC").all(id));
+    const interventions = (await db.prepare("SELECT * FROM interventions WHERE beneficiary_id = ? ORDER BY date DESC").all(id));
     return { title: `Perjalanan Mustahik · ${b.name}`, subtitle: `${b.id} · ${b.program} · Status ${b.status} · ${generated}`,
       sheets: [
         { name: "Profil", headers: ["Data", "Nilai"], rows: [["ID", b.id], ["Nama", b.name], ["Program", b.program], ["Status awal", b.initial_status || "-"], ["Status saat ini", b.status], ["Tren", b.trend], ["Pendamping", b.officer || "-"], ["Terdaftar", fmtDate(b.created_at)]] },
