@@ -1,11 +1,13 @@
 import { api, getToken } from "./api";
 
-export type ExportKind = "report" | "beneficiaries" | "audit" | "journey";
+export type ExportKind = "report" | "insight" | "beneficiaries" | "audit" | "journey";
 type ExportData = {
   title: string;
   subtitle: string;
   sheets: { name: string; headers: string[]; rows: (string | number)[][] }[];
   stats?: any;
+  cards?: [string, string][];
+  notes?: string[];
 };
 
 const query = (params: Record<string, string | undefined>) =>
@@ -59,21 +61,20 @@ export async function downloadPdf(kind: ExportKind, params: Record<string, strin
   doc.text(data.subtitle, 16, 57);
   let y = 66;
 
-  // Kartu angka utama untuk laporan dampak
-  if (kind === "report" && data.stats) {
-    const s = data.stats;
-    const metrics = [["Total Mustahik", String(s.total)], ["Tren Membaik", `${s.improvingPct}%`], ["Mandiri / Muzaki", String(s.independent)], ["Check-in Tepat Waktu", `${s.onTime}%`]];
-    metrics.forEach((m, i) => {
-      const x = 16 + i * 45;
+  // Kartu angka utama
+  if (data.cards?.length) {
+    const w = (178 - (data.cards.length - 1) * 4) / data.cards.length;
+    data.cards.forEach((m, i) => {
+      const x = 16 + i * (w + 4);
       doc.setFillColor(244, 248, 255);
-      doc.roundedRect(x, y, 41, 22, 2, 2, "F");
-      doc.setFontSize(8);
+      doc.roundedRect(x, y, w, 22, 2, 2, "F");
+      doc.setFontSize(7.5);
       doc.setTextColor(100, 116, 139);
-      doc.text(m[0], x + 4, y + 7);
+      doc.text(doc.splitTextToSize(m[0], w - 6)[0], x + 3, y + 7);
       doc.setFont("helvetica", "bold");
       doc.setFontSize(14);
       doc.setTextColor(...navy);
-      doc.text(m[1], x + 4, y + 17);
+      doc.text(m[1], x + 3, y + 17);
       doc.setFont("helvetica", "normal");
     });
     y += 32;

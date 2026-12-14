@@ -32,7 +32,7 @@ export async function loadAll() {
     db.prepare("SELECT * FROM beneficiaries").all(),
     db.prepare(`SELECT id, beneficiary_id, officer, business_condition, income_change, basic_needs, note, review_status, created_at, visit_date,
       revenue, expenses, net_income, customers, assets, household_income, household_expenses, savings, debt, obstacles, assistance_needed,
-      completeness, is_sample, CASE WHEN evidence IS NULL THEN 0 ELSE 1 END AS has_evidence FROM checkins ORDER BY visit_date, created_at`).all(),
+      training, mentoring, capital_use, completeness, is_sample, CASE WHEN evidence IS NULL THEN 0 ELSE 1 END AS has_evidence FROM checkins ORDER BY visit_date, created_at`).all(),
     db.prepare("SELECT * FROM baselines ORDER BY created_at").all(),
     db.prepare("SELECT id, beneficiary_id, date, type, officer, created_at FROM interventions ORDER BY date").all(),
     db.prepare("SELECT * FROM followups").all(),
@@ -395,6 +395,135 @@ export async function warnings({ program = "", officer = "" } = {}) {
       ["Kondisi usaha", "Waspada bila usaha mengalami kendala; Kritis bila usaha berhenti atau tutup."],
       ["Kualitas data", "Perhatian bila baseline belum diisi setelah 14 hari, atau kelengkapan check-in terakhir < 70%."],
       ["Perlu tinjauan intervensi", "Perhatian bila ≥ 3 check-in tanpa kenaikan dan tidak ada intervensi dalam 6 bulan."],
+    ],
+  };
+}
+
+// ---------------- Fase 3: Program Insight & Impact Report ----------------
+const median = (arr) => { const v = arr.filter((x) => x != null && !isNaN(x)).sort((a, b) => a - b); if (!v.length) return null; const m = Math.floor(v.length / 2); return v.length % 2 ? v[m] : Math.round((v[m - 1] + v[m]) / 2); };
+const netPctOf = (r) => { const b = r.baseline?.net_income, l = r.latestNum("net_income"); return b != null && l != null && b !== 0 ? Math.round(((l - b) / Math.abs(b)) * 100) : null; };
+const periodOf = (months) => { const now = Date.now(); const d0 = new Date(now); const start = Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth() - (months - 1), 1);
+  return { now, start, label: `${MONTHS_LONG[new Date(start).getUTCMonth()]} ${new Date(start).getUTCFullYear()} – ${MONTHS_LONG[d0.getUTCMonth()]} ${d0.getUTCFullYear()}` }; };
+const programsOf = (ctx) => [...new Set(ctx.people.map((p) => p.program))].sort();
+
+function programRow(name, rows, ctx, start, now) {
+  const active = rows.filter((r) => !r.graduated);
+  const due = active.filter((r) => now - t(r.b.created_at) >= 30 * DAY);
+  const measured = active.filter((r) => netPctOf(r) != null);
+  const ids = new Set(rows.map((r) => r.b.id));
+  const cks = ctx.allCheckins.filter((c) => ids.has(c.beneficiary_id) && visitTime(c) >= start);
+  const ivs = [...ctx.interventions.values()].flat().filter((i) => ids.has(i.beneficiary_id) && t(i.date) >= start);
+  return {
+    name, total: rows.length, active: active.length, graduated: rows.filter((r) => r.graduated).length,
+    positivePct: measured.length ? pct(measured.filter((r) => netPctOf(r) > 0).length, measured.length) : null, measured: measured.length,
+    netMedian: median(measured.map(netPctOf)),
+    monitoringPct: due.length ? pct(due.filter((r) => r.last && r.since <= 30).length, due.length) : null,
+    riskPct: active.length ? pct(active.filter((r) => r.risk === "Kritis" || r.risk === "Waspada").length, active.length) : null,
+    needsPct: active.filter((r) => r.last?.basic_needs).length ? pct(active.filter((r) => r.last?.basic_needs === "Terpenuhi").length, active.filter((r) => r.last?.basic_needs).length) : null,
+    candidates: rows.filter((r) => r.candidate).length,
+    checkins: cks.length, interventions: ivs.length,
+    completeness: cks.length ? Math.round(cks.reduce((a, c) => a + (c.completeness ?? completeness(c)), 0) / cks.length) : null,
+    stages: STAGES.map((st) => rows.filter((r) => r.stage === st).length),
+  };
+}
+
+/** Program Insight: perbandingan program, faktor yang menyertai kemajuan (observasional), beban petugas. */
+export async function insight({ program = "", months = 6 } = {}) {
+  const ctx = await loadAll();
+  const { now, start, label } = periodOf(months);
+  const all = ctx.people.map((b) => derive(b, ctx, now)).filter(Boolean);
+  const rows = all.filter((r) => !program || r.b.program === program);
+  const programs = programsOf(ctx).map((p) => programRow(p, all.filter((r) => r.b.program === p), ctx, start, now));
+
+  // Faktor: bandingkan % pendapatan bersih naik antara dua kelompok (bukan klaim sebab-akibat)
+  const base = rows.filter((r) => !r.graduated && netPctOf(r) != null && r.cks.length >= 2);
+  const has = (r, type) => r.ivs.some((i) => i.type === type);
+  const perMonth = (r) => r.cks.length / Math.max(1, (now - t(r.b.created_at)) / (30.4 * DAY));
+  const group = (f) => { const g = base.filter(f); return { n: g.length, pct: g.length ? pct(g.filter((r) => netPctOf(r) > 0).length, g.length) : null, median: median(g.map(netPctOf)) }; };
+  const factor = (name, desc, aLabel, bLabel, f) => { const a = group(f), b = group((r) => !f(r)); return { name, desc, a: { label: aLabel, ...a }, b: { label: bLabel, ...b },
+    diff: a.pct != null && b.pct != null ? a.pct - b.pct : null, lowSample: Math.min(a.n, b.n) < 10 }; };
+  const factors = [
+    factor("Pelatihan", "Pernah tercatat menerima intervensi pelatihan", "Menerima pelatihan", "Belum menerima", (r) => has(r, "Pelatihan") || r.cks.some((c) => c.training === "Mengikuti")),
+    factor("Pendampingan usaha", "Pernah tercatat menerima intervensi pendampingan", "Menerima pendampingan", "Belum menerima", (r) => has(r, "Pendampingan") || r.cks.some((c) => c.mentoring === "Mengikuti")),
+    factor("Modal produktif", "Pernah menerima bantuan modal produktif", "Menerima modal", "Belum menerima", (r) => has(r, "Modal produktif")),
+    factor("Intervensi tercatat", "Ada minimal satu intervensi (modal, pelatihan, atau pendampingan)", "Ada intervensi", "Belum ada intervensi", (r) => r.ivs.length >= 1),
+    factor("Kunjungan rutin", "Rata-rata check-in per bulan sejak terdaftar", "≥ 0,8 kunjungan/bulan", "< 0,8 kunjungan/bulan", (r) => perMonth(r) >= 0.8),
+  ];
+
+  // Beban & kinerja petugas
+  const officerNames = [...new Set(rows.map((r) => r.b.officer).filter(Boolean))].sort();
+  const today = new Date(now).toISOString().slice(0, 10);
+  const officers = officerNames.map((o) => {
+    const mine = rows.filter((r) => r.b.officer === o), act = mine.filter((r) => !r.graduated);
+    const due = act.filter((r) => now - t(r.b.created_at) >= 30 * DAY);
+    const fus = ctx.followups.filter((f) => f.officer === o && f.status !== "COMPLETED" && (!program || f.program === program));
+    const cks = ctx.allCheckins.filter((c) => c.officer === o && visitTime(c) >= start && (!program || ctx.people.find((p) => p.id === c.beneficiary_id)?.program === program));
+    return { name: o, total: mine.length, active: act.length, monitoringPct: due.length ? pct(due.filter((r) => r.last && r.since <= 30).length, due.length) : null,
+      overdue: act.filter((r) => r.monitoring === "Terlambat" || r.monitoring === "Jatuh tempo").length, atRisk: act.filter((r) => r.risk === "Kritis" || r.risk === "Waspada").length,
+      openTasks: fus.length, lateTasks: fus.filter((f) => f.due < today).length, checkins: cks.length,
+      completeness: cks.length ? Math.round(cks.reduce((a, c) => a + (c.completeness ?? completeness(c)), 0) / cks.length) : null };
+  });
+
+  const act = rows.filter((r) => !r.graduated && r.last);
+  const conditions = Object.entries(act.reduce((m, r) => { const k = r.last.business_condition || "Tidak dicatat"; m[k] = (m[k] || 0) + 1; return m; }, {})).map(([k, n]) => ({ label: k, n, pct: pct(n, act.length) })).sort((a, b) => b.n - a.n);
+  const issueCounts = Object.entries(ISSUE_TYPES).map(([k, l]) => ({ key: k, label: l, n: rows.filter((r) => r.issues.some((i) => i[0] === k)).length }));
+
+  return { program: program || "Semua Program", period: label, months, programs, factors, factorBase: base.length, officers, conditions, issueCounts,
+    focus: programs.filter((p) => !program || p.name === program) };
+}
+
+/** Laporan dampak agregat (tanpa identitas) untuk periode & program terpilih. */
+export async function impactReport({ program = "", months = 12 } = {}) {
+  const ctx = await loadAll();
+  const { now, start, label } = periodOf(months);
+  const people = ctx.people.filter(inProgram(program));
+  const rows = people.map((b) => derive(b, ctx, now)).filter(Boolean);
+  const startRows = people.map((b) => derive(b, ctx, start)).filter(Boolean);
+  const ids = new Set(people.map((p) => p.id));
+  const inPeriod = (v) => { const x = t(v); return x >= start && x <= now; };
+  const hist = [...ctx.history.values()].flat().filter((h) => ids.has(h.beneficiary_id));
+  const gradIn = hist.filter((h) => h.to_stage === "Graduated" && inPeriod(h.created_at)).length;
+  const upIn = hist.filter((h) => inPeriod(h.created_at) && STAGES.indexOf(h.to_stage) > STAGES.indexOf(h.from_stage)).length;
+  const measured = rows.filter((r) => !r.graduated && netPctOf(r) != null);
+  const needsBase = rows.filter((r) => r.baseline?.basic_needs && r.last?.basic_needs);
+
+  const outcomes = METRICS.map(([k, labelM, unit]) => {
+    const both = rows.filter((r) => r.baseline?.[k] != null && r.latestNum(k) != null);
+    const better = both.filter((r) => (k === "debt" ? r.latestNum(k) < r.baseline[k] : r.latestNum(k) > r.baseline[k])).length;
+    const b0 = median(both.map((r) => r.baseline[k])), b1 = median(both.map((r) => r.latestNum(k)));
+    return { key: k, label: labelM, unit, n: both.length, baseline: b0, latest: b1, changePct: b0 ? Math.round(((b1 - b0) / Math.abs(b0)) * 100) : null, improvedPct: both.length ? pct(better, both.length) : null, lowerIsBetter: k === "debt" };
+  });
+  const NEEDS = ["Terpenuhi", "Terpenuhi sebagian", "Belum terpenuhi"];
+  const needs = NEEDS.map((n) => ({ label: n, baseline: pct(needsBase.filter((r) => r.baseline.basic_needs === n).length, needsBase.length), latest: pct(needsBase.filter((r) => r.last.basic_needs === n).length, needsBase.length) }));
+  const stages = STAGES.map((st) => ({ stage: st, start: startRows.filter((r) => r.stage === st).length, end: rows.filter((r) => r.stage === st).length }));
+  const allIvs = [...ctx.interventions.values()].flat().filter((i) => ids.has(i.beneficiary_id) && inPeriod(i.date));
+  const activity = {
+    registered: people.filter((p) => inPeriod(p.created_at)).length,
+    baselines: [...ctx.baselines.values()].flat().filter((b) => ids.has(b.beneficiary_id) && inPeriod(b.created_at)).length,
+    checkins: ctx.allCheckins.filter((c) => ids.has(c.beneficiary_id) && inPeriod(c.visit_date || c.created_at)).length,
+    interventions: allIvs.length,
+    interventionTypes: Object.entries(allIvs.reduce((m, i) => { m[i.type] = (m[i.type] || 0) + 1; return m; }, {})).map(([k, n]) => ({ type: k, n })),
+    followupsDone: ctx.followups.filter((f) => (f.beneficiary_id ? ids.has(f.beneficiary_id) : !program || f.program === program) && f.status === "COMPLETED" && f.completed_at && inPeriod(f.completed_at)).length,
+    stageUps: upIn,
+  };
+  const programs = programsOf(ctx).filter((p) => !program || p === program).map((p) => programRow(p, rows.filter((r) => r.b.program === p), ctx, start, now));
+  const needsNow = needs[0].latest, needsThen = needs[0].baseline;
+  return {
+    program: program || "Semua Program", period: label, months, generated: fmtDate(new Date(now).toISOString()),
+    headline: [
+      { label: "Mustahik didampingi", value: String(rows.length), note: `${rows.filter((r) => !r.graduated).length} aktif · ${activity.registered} baru dalam periode` },
+      { label: "Pendapatan bersih naik", value: measured.length ? `${pct(measured.filter((r) => netPctOf(r) > 0).length, measured.length)}%` : "–", note: `dari ${measured.length} mustahik aktif yang terukur` },
+      { label: "Median perubahan pendapatan", value: median(measured.map(netPctOf)) == null ? "–" : `${median(measured.map(netPctOf)) > 0 ? "+" : ""}${median(measured.map(netPctOf))}%`, note: "pendapatan bersih vs baseline" },
+      { label: "Kebutuhan dasar terpenuhi", value: needsBase.length ? `${needsNow}%` : "–", note: needsBase.length ? `baseline ${needsThen}% · n=${needsBase.length}` : "belum ada data" },
+      { label: "Graduated dalam periode", value: String(gradIn), note: `${rows.filter((r) => r.graduated).length} graduated total · ${upIn} kenaikan tahap` },
+    ],
+    outcomes, needs, needsN: needsBase.length, stages, activity, programs,
+    method: [
+      "Angka dihitung otomatis dari data baseline, check-in, intervensi, dan riwayat tahap yang tercatat di TUMBUH.",
+      "Perubahan dibandingkan dengan baseline masing-masing mustahik; nilai yang ditampilkan adalah median agar tidak terdistorsi nilai ekstrem.",
+      "Hanya mustahik yang memiliki angka baseline dan angka terbaru yang dihitung (n ditampilkan pada setiap indikator).",
+      "Perubahan yang teramati tidak serta-merta disebabkan oleh program; faktor eksternal tidak dikontrol.",
+      "Laporan berisi data agregat tanpa identitas mustahik.",
     ],
   };
 }

@@ -1,3 +1,4 @@
+import { insight, impactReport } from "./intel.js";
 import ExcelJS from "exceljs";
 import { db } from "./db.js";
 
@@ -123,21 +124,42 @@ export async function computeStats({ program = "", months = 6 } = {}) {
 }
 
 /** Dataset ekspor: { title, subtitle, sheets: [{ name, headers, rows }] } */
-export async function buildExport(kind, { program = "", id = "" } = {}) {
+export async function buildExport(kind, { program = "", id = "", months } = {}) {
   const generated = `Dibuat ${fmtDate(new Date().toISOString())}`;
   if (kind === "report") {
-    const s = await computeStats({ program });
+    const x = await impactReport({ program, months: months || 12 });
+    const money = (o, v) => (v == null ? "-" : o.unit === "rp" ? `Rp${Math.round(v).toLocaleString("id-ID")}` : v.toLocaleString("id-ID"));
     return {
-      title: "Laporan Dampak Program Zakat Produktif", subtitle: `${s.program} · ${s.periodLabel} · ${generated}`, stats: s,
+      title: "Laporan Dampak Program Zakat Produktif", subtitle: `${x.program} · ${x.period} · ${generated}`,
+      cards: x.headline.slice(0, 4).map((h) => [h.label, h.value]),
+      notes: x.method,
       sheets: [
-        { name: "Ringkasan", headers: ["Indikator", "Nilai"], rows: [
-          ["Total mustahik", s.total], ["Tren membaik", `${s.improvingPct}%`], ["Mandiri / Muzaki", s.independent],
-          ["Naik status sejak awal", `${s.movedUp} (${s.movedUpPct}%)`], ["Check-in tepat waktu", `${s.onTime}%`], ["Alert terbuka", s.alerts.open]] },
-        { name: "Status Graduasi", headers: ["Status", "Awal program", "Saat ini", "Persentase saat ini"],
-          rows: STATUSES.map((st) => [st, s.initialByStatus[st], s.byStatus[st], `${pct(s.byStatus[st], s.total)}%`]) },
-        { name: "Per Program", headers: ["Program", "Mustahik", "Membaik", "Stagnan", "Menurun", "Check-in tepat waktu"],
-          rows: s.programs.map((p) => [p.name, p.count, `${p.improving}%`, `${p.stagnant}%`, `${p.declining}%`, `${p.checkinRate}%`]) },
-        { name: "Tren Bulanan", headers: ["Bulan", "Jumlah check-in", "% pendapatan meningkat"], rows: s.monthly.map((m) => [m.label, m.checkins, `${m.improvingPct}%`]) },
+        { name: "Ringkasan", headers: ["Indikator", "Nilai", "Keterangan"], rows: x.headline.map((h) => [h.label, h.value, h.note]) },
+        { name: "Outcome Ekonomi (median)", headers: ["Indikator", "Baseline", "Terbaru", "Perubahan", "% mustahik membaik", "n"],
+          rows: x.outcomes.map((o) => [o.label, money(o, o.baseline), money(o, o.latest), o.changePct == null ? "-" : `${o.changePct > 0 ? "+" : ""}${o.changePct}%`, o.improvedPct == null ? "-" : `${o.improvedPct}%`, o.n]) },
+        { name: "Kebutuhan Dasar", headers: ["Kondisi", "Baseline", "Terbaru"], rows: x.needs.map((n) => [n.label, `${n.baseline}%`, `${n.latest}%`]) },
+        { name: "Tahap Pertumbuhan", headers: ["Tahap", "Awal periode", "Akhir periode"], rows: x.stages.map((s) => [s.stage, s.start, s.end]) },
+        { name: "Per Program", headers: ["Program", "Mustahik", "Aktif", "Graduated", "Pendapatan naik", "Median perubahan", "Kebutuhan dasar terpenuhi", "Kelengkapan monitoring"],
+          rows: x.programs.map((p) => [p.name, p.total, p.active, p.graduated, p.positivePct == null ? "-" : `${p.positivePct}%`, p.netMedian == null ? "-" : `${p.netMedian > 0 ? "+" : ""}${p.netMedian}%`, p.needsPct == null ? "-" : `${p.needsPct}%`, p.monitoringPct == null ? "-" : `${p.monitoringPct}%`]) },
+        { name: "Aktivitas Program", headers: ["Kegiatan", "Jumlah"], rows: [["Mustahik baru terdaftar", x.activity.registered], ["Asesmen baseline", x.activity.baselines], ["Kunjungan check-in", x.activity.checkins],
+          ["Intervensi", x.activity.interventions], ...x.activity.interventionTypes.map((i) => [`  · ${i.type}`, i.n]), ["Tindak lanjut selesai", x.activity.followupsDone], ["Kenaikan tahap", x.activity.stageUps]] },
+        { name: "Metodologi", headers: ["Catatan"], rows: x.method.map((m) => [m]) },
+      ],
+    };
+  }
+  if (kind === "insight") {
+    const x = await insight({ program, months: months || 6 });
+    const p = (v) => (v == null ? "-" : `${v}%`);
+    return {
+      title: "Program Insight", subtitle: `${x.program} · ${x.period} · ${generated}`,
+      notes: ["Perbandingan kelompok bersifat observasional (korelasi), bukan bukti sebab-akibat.", "Kelompok dengan n < 10 perlu ditafsirkan hati-hati."],
+      sheets: [
+        { name: "Perbandingan Program", headers: ["Program", "Mustahik", "Aktif", "Pendapatan naik", "Median perubahan", "Monitoring", "Berisiko", "Kebutuhan dasar", "Kandidat", "Graduated"],
+          rows: x.programs.map((r) => [r.name, r.total, r.active, p(r.positivePct), r.netMedian == null ? "-" : `${r.netMedian}%`, p(r.monitoringPct), p(r.riskPct), p(r.needsPct), r.candidates, r.graduated]) },
+        { name: "Faktor Kemajuan", headers: ["Faktor", "Kelompok A", "n A", "% naik A", "Kelompok B", "n B", "% naik B", "Selisih"],
+          rows: x.factors.map((f) => [f.name, f.a.label, f.a.n, p(f.a.pct), f.b.label, f.b.n, p(f.b.pct), f.diff == null ? "-" : `${f.diff > 0 ? "+" : ""}${f.diff} poin`]) },
+        { name: "Petugas", headers: ["Petugas", "Mustahik", "Aktif", "Monitoring", "Terlambat", "Berisiko", "Tugas aktif", "Tugas lewat tenggat", "Check-in periode", "Kelengkapan"],
+          rows: x.officers.map((o) => [o.name, o.total, o.active, p(o.monitoringPct), o.overdue, o.atRisk, o.openTasks, o.lateTasks, o.checkins, p(o.completeness)]) },
       ],
     };
   }

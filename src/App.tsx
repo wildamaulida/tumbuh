@@ -10,6 +10,8 @@ import BeneficiaryPortal from "./pages/Portal";
 import GraduationPage from "./pages/Graduation";
 import WarningsPage from "./pages/Warnings";
 import FollowupsPage from "./pages/Followups";
+import InsightPage from "./pages/Insight";
+import ReportsPage from "./pages/Reports";
 import { NavContext, type Nav, type FollowupPreset, type BenFilters, DEFAULT_BEN_FILTERS, Toaster, Avatar } from "./core";
 import { Icon, Logo, type IconName, type Person, toPerson, programImages, todayIso, STATUSES, STATUS_COLORS, type Filters, DataContext, useData, useBeneficiaries, useApi, StatusBadge, LoadingCard, usePaged, Pager, NotificationBell, umkmImage, ternakImage } from "./core";
 
@@ -262,34 +264,6 @@ function AdminDataPage({ type, onAction }: { type: "programs" | "users" | "indic
 }
 
 
-function Reports() {
-  const { stats: s, filters, setFilters, programs } = useData();
-  const [busy,setBusy]=useState<""|"pdf"|"excel">("");
-  const [error,setError]=useState("");
-  const run=async(kind:"pdf"|"excel")=>{setBusy(kind);setError("");try{const params={program:filters.program};kind==="pdf"?await downloadPdf("report",params):await downloadExcel("report",params);}catch(e:any){setError(e.message)}finally{setBusy("")}};
-  if (!s) return <LoadingCard/>;
-  const share=(n:number)=>s.total?Math.round(n/s.total*100):0;
-  return <>
-    <div className="report-toolbar"><div className="filter-group"><select className="filter-select" value={filters.program} onChange={e=>setFilters({...filters,program:e.target.value})}><option>Semua Program</option>{programs.map(p=><option key={p}>{p}</option>)}</select><select className="filter-select" value={filters.months} onChange={e=>setFilters({...filters,months:Number(e.target.value)})}><option value={3}>3 bulan terakhir</option><option value={6}>6 bulan terakhir</option><option value={12}>12 bulan terakhir</option></select></div><div className="inline-actions"><button className="outline-button" disabled={!!busy} onClick={()=>run("excel")}><Icon name="download" size={16}/> {busy==="excel"?"Menyiapkan...":"Excel"}</button><button className="primary-button" disabled={!!busy} onClick={()=>run("pdf")}><Icon name="download" size={16}/> {busy==="pdf"?"Menyiapkan...":"Export PDF"}</button></div></div>
-    {error&&<p role="alert" style={{color:"#DC2626",fontSize:13,fontWeight:600}}>{error}</p>}
-    <div className="report-hero"><div><span>LAPORAN DAMPAK PROGRAM</span><h2>Perjalanan Menuju Kemandirian</h2><p>Ringkasan agregat outcome zakat produktif · {s.program} · {s.periodLabel}</p></div><div className="impact-number"><span>Mustahik dengan tren membaik</span><strong>{s.improvingPct}%</strong><small>{s.byTrend.Membaik} dari {s.total} penerima manfaat</small></div></div>
-    <div className="report-grid">
-      <section className="card report-status-card"><h3>Perubahan Status</h3><p className="muted">Distribusi saat ini (awal program dalam kurung)</p><div className="report-columns">{STATUSES.map(st=><div key={st} title={`Awal: ${s.initialByStatus[st]} · Kini: ${s.byStatus[st]}`}><strong>{share(s.byStatus[st])}%</strong><span><i style={{height:`${Math.max(4,share(s.byStatus[st]))}%`,background:STATUS_COLORS[st]}}/></span><b>{st} ({share(s.initialByStatus[st])}%)</b></div>)}</div></section>
-      <section className="card"><h3>Outcome Utama</h3><p className="muted">Ringkasan capaian periode</p><div className="outcomes"><div><Icon name="trend"/><span><b>{s.byTrend.Membaik}</b><small>Tren kondisi membaik</small></span></div><div><Icon name="award"/><span><b>{s.independent}</b><small>Mandiri atau Muzaki</small></span></div><div><Icon name="clipboard"/><span><b>{s.onTime}%</b><small>Check-in tepat waktu</small></span></div></div></section>
-      <section className="card privacy-report"><Icon name="shield"/><div><h3>Laporan aman untuk dibagikan</h3><p>Data ditampilkan secara agregat dan terdeidentifikasi. Setiap ekspor dicatat dalam audit log.</p></div></section>
-    </div>
-  </>;
-}
-
-function PlaceholderInsight() {
-  const { stats: s } = useData();
-  if (!s) return <LoadingCard/>;
-  const rows=s.programs.filter((p:any)=>p.count>0);
-  const best=[...rows].sort((a:any,b:any)=>b.improving-a.improving)[0];
-  const stuck=[...rows].sort((a:any,b:any)=>(b.stagnant+b.declining)-(a.stagnant+a.declining))[0];
-  return <><section className="card vertical-insight"><div className="section-heading"><div><h2>Perbandingan Perkembangan Program</h2><p>Proporsi tren mustahik per program · data deskriptif</p></div></div><div className="vertical-chart"><div className="vertical-axis"><span>100%</span><span>75%</span><span>50%</span><span>25%</span><span>0%</span></div><div className="vertical-plots">{rows.map((r:any)=><div className="vertical-program" key={r.name} title={`${r.count} mustahik`}><div className="stacked-column"><i className="down" style={{height:`${r.declining}%`}}/><i className="flat" style={{height:`${r.stagnant}%`}}/><i className="good" style={{height:`${r.improving}%`}}/></div><strong>{r.improving}%</strong><b>{r.name}</b><small>{r.count} mustahik</small></div>)}</div></div><div className="chart-key"><span><i className="good"/>Membaik</span><span><i className="flat"/>Stagnan</span><span><i className="down"/>Menurun</span></div></section><div className="insight-bottom"><section className="card insight-callout horizontal"><span className="feature-icon"><Icon name="chart"/></span><div><h3>Insight periode ini</h3><p>{best?`${best.name} memiliki proporsi tren membaik tertinggi (${best.improving}%).`:"Belum ada data."}</p><small>Temuan ini merupakan asosiasi, bukan klaim sebab-akibat.</small></div></section><section className="card insight-callout horizontal"><span className="feature-icon green"><Icon name="trend"/></span><div><h3>Peluang tindak lanjut</h3><p>{stuck?`${stuck.name} memiliki proporsi stagnan/menurun tertinggi (${stuck.stagnant+stuck.declining}%) dan dapat diprioritaskan untuk review.`:"Belum ada data."}</p></div></section></div></>;
-}
-
 function DemoActionModal({ action, close }: { action: string; close: () => void }) {
   const [step,setStep]=useState(1);
   const [done,setDone]=useState(false);
@@ -495,7 +469,7 @@ export default function App() {
   const benId=page.startsWith("ben/")?page.slice(4):null;
   const current=benId?"beneficiaries":page;
   const label=benId?(people.find(p=>p.id===benId)?.name||benId):(groups.flatMap(g=>g.items).find(i=>i.id===page)?.label||PAGE_TITLES[page]||pageMeta[page]?.[0]||"Dashboard");
-  const legacy=["insight","reports","settings","admin-dashboard","programs","users","indicators","audit"].includes(page);
+  const legacy=["settings","admin-dashboard","programs","users","indicators","audit"].includes(page);
   const renderPage=()=>{
     if(benId) return <BeneficiaryDetail id={benId}/>;
     if(page==="dashboard") return <Dashboard2/>;
@@ -507,9 +481,9 @@ export default function App() {
     if(page==="graduation") return <GraduationPage/>;
     if(page==="warning") return <WarningsPage/>;
     if(page==="followup") return <FollowupsPage/>;
-    if(page==="reports") return <Reports/>;
     if(page==="settings") return <SettingsPage/>;
-    return <PlaceholderInsight/>;
+    if(page==="reports") return <ReportsPage/>;
+    return <InsightPage/>;
   };
   const meta=pageMeta[page]||[label,""];
   return wrap(<>

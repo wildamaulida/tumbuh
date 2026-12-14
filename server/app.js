@@ -3,7 +3,7 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { db, audit, ready } from "./db.js";
 import { computeStats, buildExport, toXlsx } from "./reports.js";
-import { dashboard, activities, loadAll, derive, listRow, beneficiaryDetail, schedule, completeness, graduation, warnings, ISSUE_TYPES, STAGES, LEGACY_STATUS } from "./intel.js";
+import { dashboard, activities, loadAll, derive, listRow, beneficiaryDetail, schedule, completeness, graduation, warnings, insight, impactReport, ISSUE_TYPES, STAGES, LEGACY_STATUS } from "./intel.js";
 import { BUSINESS } from "./db.js";
 
 const JWT_SECRET = process.env.JWT_SECRET || "dev-only-secret-ganti-di-produksi";
@@ -180,6 +180,14 @@ const programParam = (req) => { const p = clean(req.query.program, 120); return 
 
 app.get("/api/graduation", auth, allow("manager", "admin"), async (req, res) => {
   res.json(await graduation({ program: programParam(req) }));
+});
+
+const monthsParam = (req, def = 6) => ([3, 6, 12].includes(Number(req.query.months)) ? Number(req.query.months) : def);
+app.get("/api/insight", auth, allow("manager", "admin"), async (req, res) => {
+  res.json(await insight({ program: programParam(req), months: monthsParam(req) }));
+});
+app.get("/api/impact-report", auth, allow("manager", "admin"), async (req, res) => {
+  res.json(await impactReport({ program: programParam(req), months: monthsParam(req, 12) }));
 });
 
 app.get("/api/warnings", auth, allow("manager", "admin", "field"), async (req, res) => {
@@ -479,7 +487,8 @@ app.get("/api/export/:kind", auth, async (req, res, next) => {
       : ["manager", "admin"].includes(role);
     if (!ok) return res.status(403).json({ error: "Anda tidak memiliki akses untuk ekspor ini." });
     const program = clean(req.query.program, 120);
-    const data = await buildExport(kind, { program: program && program !== "Semua Program" ? program : "", id: clean(req.query.id, 20) || "" });
+    const months = [3, 6, 12].includes(Number(req.query.months)) ? Number(req.query.months) : undefined;
+    const data = await buildExport(kind, { program: program && program !== "Semua Program" ? program : "", id: clean(req.query.id, 20) || "", months });
     if (!data) return res.status(404).json({ error: "Data ekspor tidak ditemukan." });
     const format = req.query.format === "xlsx" ? "xlsx" : "json";
     await audit(req.user.name, `Ekspor ${format === "xlsx" ? "Excel" : "PDF"}`, data.title);

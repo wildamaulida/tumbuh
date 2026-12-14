@@ -72,6 +72,8 @@ Tambahkan `DATABASE_URL` dan `DATABASE_AUTH_TOKEN` untuk memakai Turso; tanpa it
 | `GET /api/checkins/:id/evidence` | sesuai akses mustahik | Foto bukti kunjungan |
 | `GET /api/graduation` | manager, admin | Pipeline tahap, kandidat + asesmen 5 dimensi, riwayat graduasi |
 | `GET /api/warnings`, `POST /api/warnings/review` | manager (petugas: miliknya, baca saja) | Early warning berbasis aturan + status tinjauan/tindak lanjut |
+| `GET /api/insight` | manager, admin | Perbandingan program, faktor kemajuan (observasional), kinerja petugas |
+| `GET /api/impact-report` | manager, admin | Laporan dampak agregat: outcome median vs baseline, kebutuhan dasar, tahap, aktivitas |
 | `POST /api/portal/requests` | mustahik | Koreksi data / bantuan / keberatan → tugas untuk petugas |
 
 Setiap perubahan dicatat di audit log.

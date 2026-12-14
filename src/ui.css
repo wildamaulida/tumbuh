@@ -617,3 +617,61 @@ button.t-list-row b { display: block; font-size: 14px; color: var(--c-text); }
 button.t-list-row small { font-size: 12.5px; }
 .t-dim .t-badge { align-self: flex-start; }
 .t-task small svg { display: inline-block; vertical-align: -2px; }
+
+/* ---------- Fase 3: Program Insight & Impact Reports ---------- */
+.t-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12.5px; color: var(--c-text-2); }
+.t-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.t-legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.t-mini { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.t-mini > i { width: 64px; height: 6px; border-radius: 99px; background: #E8EDF5; overflow: hidden; flex: none; }
+.t-mini > i > span { display: block; height: 100%; background: #2563EB; border-radius: inherit; }
+.t-compare-prog td.best { background: #ECFDF5; color: #047857; font-weight: 700; }
+.t-compare-prog td.worst { background: #FEF2F2; color: #B91C1C; font-weight: 700; }
+.t-compare-prog tr.sel td:first-child { box-shadow: inset 3px 0 0 #2563EB; }
+.t-stackbars { display: grid; gap: 12px; }
+.t-stackbar-row { display: grid; grid-template-columns: 160px 1fr 40px; gap: 12px; align-items: center; font-size: 13.5px; }
+.t-stackbar-row em { font-style: normal; color: var(--c-text-2); text-align: right; }
+.t-sbar { display: flex; height: 24px; border-radius: 7px; overflow: hidden; background: #EEF2F7; }
+.t-sbar span { display: grid; place-items: center; color: #fff; font-size: 11.5px; font-weight: 700; cursor: pointer; min-width: 2px; transition: filter .15s; }
+.t-sbar span:hover { filter: brightness(1.1); }
+.t-factors { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.t-factor { border: 1px solid var(--c-border); border-radius: 12px; padding: 14px; display: grid; gap: 10px; align-content: start; }
+.t-factor .head { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+.t-factor .head small { display: block; color: var(--c-text-2); font-size: 12.5px; margin-top: 2px; }
+.t-factor .head .t-badge { flex: none; }
+.t-hbar { display: grid; grid-template-columns: minmax(120px, 42%) 1fr 44px; gap: 10px; align-items: center; font-size: 13px; margin-bottom: 8px; }
+.t-hbar > span small { display: block; color: var(--c-text-2); font-size: 11.5px; }
+.t-hbar > i { height: 8px; border-radius: 99px; background: #EEF2F7; overflow: hidden; }
+.t-hbar > i > span { display: block; height: 100%; border-radius: inherit; }
+.t-hbar > b { text-align: right; }
+.t-hbar-stack { grid-template-columns: 80px 1fr; }
+.warn-text { color: #B45309; }
+.t-report-hero { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 22px 24px; border-radius: 16px; margin-bottom: 18px;
+  background: linear-gradient(120deg, #0B2D5B, #1D4ED8); color: #fff; }
+.t-report-hero span { font-size: 11.5px; letter-spacing: .08em; font-weight: 700; color: #BFDBFE; }
+.t-report-hero h2 { margin: 6px 0 4px; font-size: 24px; color: #fff; }
+.t-report-hero p { margin: 0; color: #C7D7F2; font-size: 13.5px; }
+.t-report-badge { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 99px; background: rgba(255,255,255,.12); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.t-report-badge span { color: #fff; letter-spacing: 0; font-size: 13px; }
+.t-stats-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.t-delta.up { color: #047857; font-weight: 700; }
+.t-delta.down { color: #B91C1C; font-weight: 700; }
+.t-pairs { display: grid; gap: 12px; }
+.t-pair { display: grid; grid-template-columns: 140px 1fr 70px; gap: 10px; align-items: center; font-size: 13px; }
+.t-pair > div { display: grid; gap: 3px; }
+.t-pair > div i { display: block; height: 8px; border-radius: 99px; min-width: 2px; }
+.t-pair b { text-align: right; font-variant-numeric: tabular-nums; }
+.t-activity-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.t-activity-grid > div { border: 1px solid var(--c-border); border-radius: 12px; padding: 12px; display: grid; gap: 2px; color: var(--c-text-2); font-size: 12.5px; }
+.t-activity-grid svg { color: #2563EB; margin-bottom: 4px; }
+.t-activity-grid strong { font-size: 22px; color: var(--c-text); }
+.t-method { margin: 0; padding-left: 18px; list-style: disc; display: grid; gap: 8px; font-size: 13.5px; line-height: 1.55; color: var(--c-text); }
+@media (max-width: 1280px) { .t-stats-5 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 960px) {
+  .t-stats-5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .t-stackbar-row { grid-template-columns: 110px 1fr 30px; }
+  .t-activity-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .t-report-hero { flex-direction: column; align-items: flex-start; }
+}
+.t-compare-prog th, .t-table.wrap-head th { white-space: normal; vertical-align: bottom; line-height: 1.3; }
+.t-compare-prog .t-mini > i { width: 48px; }
