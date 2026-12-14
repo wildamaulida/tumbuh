@@ -1,111 +1,16 @@
-import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { api, getToken, setToken, type SessionUser } from "./api";
 import { downloadExcel, downloadPdf, type ExportKind } from "./exporters";
-import umkmImage from "./assets/programs/umkm-warung.webp";
-import ternakImage from "./assets/programs/ternak-mandiri.webp";
-import jahitImage from "./assets/programs/jahit-sejahtera.webp";
-import kebunImage from "./assets/programs/kebun-produktif.webp";
+import Dashboard2, { ActivitiesPage } from "./pages/Dashboard";
+import { BeneficiaryList, BeneficiaryDetail } from "./pages/Beneficiaries";
+import Monitoring2, { FollowupModal, BaselineModal } from "./pages/Monitoring";
+import CheckinWizard from "./pages/CheckinWizard";
+import FieldApp from "./pages/FieldApp";
+import { NavContext, type Nav, type BenFilters, DEFAULT_BEN_FILTERS, Toaster, Avatar } from "./core";
+import { Icon, Logo, type IconName, type Person, toPerson, programImages, todayIso, STATUSES, STATUS_COLORS, type Filters, DataContext, useData, useBeneficiaries, useApi, StatusBadge, LoadingCard, usePaged, Pager, NotificationBell, umkmImage, ternakImage } from "./core";
 
-type IconName =
-  | "grid"
-  | "users"
-  | "clipboard"
-  | "award"
-  | "alert"
-  | "tasks"
-  | "chart"
-  | "report"
-  | "search"
-  | "bell"
-  | "chevron"
-  | "arrow"
-  | "calendar"
-  | "check"
-  | "clock"
-  | "trend"
-  | "shield"
-  | "plus"
-  | "download"
-  | "home"
-  | "person"
-  | "sync"
-  | "close"
-  | "eye"
-  | "settings"
-  | "logout";
 
-const paths: Record<IconName, React.ReactNode> = {
-  grid: <><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></>,
-  users: <><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><path d="M20 8v6M23 11h-6"/></>,
-  clipboard: <><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2M9 10h6M9 14h6M9 18h4"/></>,
-  award: <><circle cx="12" cy="8" r="6"/><path d="m8.5 13-1.5 9 5-3 5 3-1.5-9"/></>,
-  alert: <><path d="M12 3 2.7 20h18.6L12 3Z"/><path d="M12 9v4M12 17h.01"/></>,
-  tasks: <><path d="m4 6 2 2 4-4M4 12l2 2 4-4M4 18l2 2 4-4M13 7h7M13 13h7M13 19h7"/></>,
-  chart: <><path d="M4 19V9M10 19V5M16 19v-8M22 19V2"/><path d="M2 19h21"/></>,
-  report: <><path d="M5 3h10l4 4v14H5z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></>,
-  search: <><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></>,
-  bell: <><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></>,
-  chevron: <path d="m9 18 6-6-6-6"/>,
-  arrow: <path d="m5 12 5 5L20 7"/>,
-  calendar: <><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></>,
-  check: <path d="m5 12 4 4L19 6"/>,
-  clock: <><circle cx="12" cy="12" r="9"/><path d="M12 7v6l4 2"/></>,
-  trend: <><path d="m3 17 6-6 4 4 8-9"/><path d="M15 6h6v6"/></>,
-  shield: <><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-5"/></>,
-  plus: <path d="M12 5v14M5 12h14"/>,
-  download: <><path d="M12 3v13M7 11l5 5 5-5M4 21h16"/></>,
-  home: <><path d="m3 11 9-8 9 8"/><path d="M5 10v11h14V10M9 21v-7h6v7"/></>,
-  person: <><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></>,
-  sync: <><path d="M20 7h-5V2M4 17h5v5"/><path d="M18.4 18A9 9 0 0 1 4 17M5.6 6A9 9 0 0 1 20 7"/></>,
-  close: <path d="M5 5l14 14M19 5 5 19"/>,
-  logout: <><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></>,
-  eye: <><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/></>,
-  settings: <><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6v.2h-4V21a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1L4.2 17l.1-.1a1.7 1.7 0 0 0 .3-1.9A1.7 1.7 0 0 0 3 14H2.8v-4H3a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9L4.2 7 7 4.2l.1.1a1.7 1.7 0 0 0 1.9.3A1.7 1.7 0 0 0 10 3v-.2h4V3a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1L19.8 7l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1h.2v4H21a1.7 1.7 0 0 0-1.6 1Z"/></>,
-};
 
-function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
-  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>;
-}
-
-function Logo({ compact = false }: { compact?: boolean }) {
-  return (
-    <div className={`logo ${compact ? "compact" : ""}`}>
-      <svg viewBox="0 0 48 48" aria-hidden="true">
-        <circle cx="14" cy="10" r="5" fill="#0B2D5B"/>
-        <path d="M7 25c0-7 4-11 9-11 7 0 10 5 10 12-7-6-13-5-19 2v-3Z" fill="#36D399"/>
-        <path d="M5 32c8-10 16-9 25 1 4 4 8 4 13 1-9 10-20 10-29 2-3-3-6-4-9-4Z" fill="#0B2D5B"/>
-        <path d="M24 23 39 8l4 4v17h-7V20L27 29l-3-6Z" fill="#2E86EB"/>
-      </svg>
-      {!compact && <div><strong>TUMBUH</strong><span>Graduation Intelligence</span></div>}
-    </div>
-  );
-}
-
-type Person = { id: string; name: string; initials: string; program: string; status: string; trend: string; checkin: string; lastCheckinIso?: string | null; color: string; image: string; officer?: string; phone?: string | null; familySize?: number | null; address?: string | null; consentDate?: string | null; registered?: string };
-const programImages: Record<string, string> = { "UMKM Berdaya": umkmImage, "Warung Tumbuh": umkmImage, "Ternak Mandiri": ternakImage, "Jahit Sejahtera": jahitImage, "Kebun Produktif": kebunImage };
-const toPerson = (b: any): Person => ({ ...b, image: b.photo || programImages[b.program] || umkmImage });
-const todayIso = () => new Date().toISOString().slice(0, 10);
-const STATUSES = ["Rentan", "Berkembang", "Mandiri", "Muzaki"];
-const STATUS_COLORS: Record<string, string> = { Rentan: "#F59E0B", Berkembang: "#2E86EB", Mandiri: "#10B981", Muzaki: "#0B2D5B" };
-type Filters = { program: string; months: number };
-type DataCtx = { user: SessionUser | null; beneficiaries: Person[]; version: number; refresh: () => void; stats: any; filters: Filters; setFilters: (f: Filters) => void; programs: string[]; logout: () => void; setUser?: (u: SessionUser) => void };
-const DataContext = createContext<DataCtx>({ user: null, beneficiaries: [], version: 0, refresh: () => {}, stats: null, filters: { program: "Semua Program", months: 6 }, setFilters: () => {}, programs: [], logout: () => {} });
-const useData = () => useContext(DataContext);
-const useBeneficiaries = () => useData().beneficiaries;
-function useApi<T>(path: string | null, initial: T): [T, boolean, string] {
-  const { version } = useData();
-  const [data, setData] = useState<T>(initial);
-  const [loading, setLoading] = useState(!!path);
-  const [error, setError] = useState("");
-  useEffect(() => {
-    if (!path) return;
-    let alive = true;
-    setLoading(true);
-    api<T>(path).then(d => { if (alive) { setData(d); setError(""); } }).catch(e => alive && setError(e.message)).finally(() => alive && setLoading(false));
-    return () => { alive = false; };
-  }, [path, version]);
-  return [data, loading, error];
-}
 
 const navItems: { id: string; label: string; icon: IconName }[] = [
   { id: "dashboard", label: "Dashboard", icon: "grid" },
@@ -190,10 +95,6 @@ function SettingsPage({beneficiary=false}:{beneficiary?:boolean}={}){
   </div>;
 }
 
-function StatusBadge({ children, type }: { children: React.ReactNode; type?: string }) {
-  const key = (type || String(children)).toLowerCase().replaceAll(" ", "-");
-  return <span className={`badge badge-${key}`}><span className="badge-dot"/>{children}</span>;
-}
 
 function KpiCard({ icon, label, value, note, tone }: { icon: IconName; label: string; value: string; note: string; tone: string }) {
   return (
@@ -377,9 +278,6 @@ function Dashboard({ goTo }: { goTo: (id: string) => void }) {
   );
 }
 
-function LoadingCard({ text = "Memuat data..." }: { text?: string }) {
-  return <section className="card"><p style={{padding:24,color:"#64748B",fontSize:14}}>{text}</p></section>;
-}
 
 function AdminDashboard({ goTo }: { goTo: (id: string) => void }) {
   const { stats: s, user } = useData();
@@ -458,22 +356,6 @@ function AdminDataPage({ type, onAction }: { type: "programs" | "users" | "indic
   </>;
 }
 
-const PAGE_SIZE=10;
-function usePaged<T>(rows:T[],deps:unknown[]){
-  const [page,setPage]=useState(1);
-  useEffect(()=>setPage(1),deps);
-  const pages=Math.max(1,Math.ceil(rows.length/PAGE_SIZE));
-  const current=Math.min(page,pages);
-  return {rows:rows.slice((current-1)*PAGE_SIZE,current*PAGE_SIZE),page:current,pages,setPage,total:rows.length};
-}
-function Pager({page,pages,setPage,total,suffix=""}:{page:number;pages:number;setPage:(n:number)=>void;total:number;suffix?:string}){
-  const from=total===0?0:(page-1)*PAGE_SIZE+1, to=Math.min(total,page*PAGE_SIZE);
-  const nums=Array.from({length:pages},(_,i)=>i+1).filter(n=>n===1||n===pages||Math.abs(n-page)<=1);
-  return <div className="pagination"><span>Menampilkan {from}–{to} dari {total} data{suffix}</span><div>
-    <button disabled={page<=1} onClick={()=>setPage(page-1)} aria-label="Halaman sebelumnya">‹</button>
-    {nums.map((n,i)=><span key={n} style={{display:"contents"}}>{i>0&&n-nums[i-1]>1&&<em className="pager-gap">…</em>}<button className={n===page?"active":""} onClick={()=>setPage(n)}>{n}</button></span>)}
-    <button disabled={page>=pages} onClick={()=>setPage(page+1)} aria-label="Halaman berikutnya">›</button></div></div>;
-}
 
 function BeneficiaryTable({ compact = false, onSelect, items }: { compact?: boolean; onSelect: (b: Person) => void; items?: Person[] }) {
   const all = useBeneficiaries();
@@ -701,45 +583,6 @@ function AssignModal({ alert, close }: { alert: any; close: () => void }) {
   </div></div>;
 }
 
-type Notif={key:string;kind:"danger"|"warning"|"info"|"success";title:string;body:string;time:string|null;page:string;read:boolean};
-function relTime(iso:string|null){
-  if(!iso) return "";
-  const d=new Date(iso); const diff=(Date.now()-d.getTime())/1000;
-  if(isNaN(diff)) return "";
-  if(diff<0) return "Tenggat "+d.toLocaleDateString("id-ID",{day:"numeric",month:"short"});
-  if(diff<60) return "Baru saja";
-  if(diff<3600) return Math.floor(diff/60)+" menit lalu";
-  if(diff<86400) return Math.floor(diff/3600)+" jam lalu";
-  if(diff<86400*7) return Math.floor(diff/86400)+" hari lalu";
-  return d.toLocaleDateString("id-ID",{day:"numeric",month:"short",year:"numeric"});
-}
-const NOTIF_ICON:Record<Notif["kind"],IconName>={danger:"alert",warning:"clock",info:"bell",success:"check"};
-function NotificationBell({onNavigate,className="top-icon notification",size}:{onNavigate:(page:string)=>void;className?:string;size?:number}){
-  const {version}=useData();
-  const [data,setData]=useState<{items:Notif[];unread:number}>({items:[],unread:0});
-  const [open,setOpen]=useState(false);
-  const [filter,setFilter]=useState<"all"|"unread">("all");
-  const ref=useRef<HTMLDivElement>(null);
-  const load=()=>api<{items:Notif[];unread:number}>("/api/notifications").then(setData).catch(()=>{});
-  useEffect(()=>{load();const t=setInterval(load,60000);return()=>clearInterval(t)},[version]);
-  useEffect(()=>{if(!open)return;const h=(e:MouseEvent)=>{if(ref.current&&!ref.current.contains(e.target as Node))setOpen(false)};document.addEventListener("mousedown",h);return()=>document.removeEventListener("mousedown",h)},[open]);
-  const markRead=(body:any)=>api<{items:Notif[];unread:number}>("/api/notifications/read",{method:"POST",body}).then(setData).catch(()=>{});
-  const items=filter==="unread"?data.items.filter(n=>!n.read):data.items;
-  return <div className="notif-wrap" ref={ref}>
-    <button className={className} aria-label="Notifikasi" aria-expanded={open} title="Notifikasi" onClick={()=>{setOpen(!open);if(!open)load()}}><Icon name="bell" size={size}/>{data.unread>0&&<i>{data.unread>99?"99+":data.unread}</i>}</button>
-    {open&&<div className="notif-panel" role="dialog" aria-label="Notifikasi">
-      <div className="notif-head"><div><b>Notifikasi</b><small>{data.unread>0?`${data.unread} belum dibaca`:"Semua sudah dibaca"}</small></div>{data.unread>0&&<button className="notif-markall" onClick={()=>markRead({all:true})}>Tandai semua dibaca</button>}</div>
-      <div className="notif-tabs"><button className={filter==="all"?"active":""} onClick={()=>setFilter("all")}>Semua ({data.items.length})</button><button className={filter==="unread"?"active":""} onClick={()=>setFilter("unread")}>Belum dibaca ({data.unread})</button></div>
-      <div className="notif-list">{items.length===0&&<p className="notif-empty"><Icon name="check"/> Tidak ada notifikasi{filter==="unread"?" yang belum dibaca":""}.</p>}
-        {items.map(n=><button key={n.key} className={"notif-item "+n.kind+(n.read?" read":"")} onClick={()=>{if(!n.read)markRead({keys:[n.key]});setOpen(false);onNavigate(n.page)}}>
-          <span className="notif-icon"><Icon name={NOTIF_ICON[n.kind]} size={16}/></span>
-          <span className="notif-text"><b>{n.title}</b><small>{n.body}</small>{n.time&&<em>{relTime(n.time)}</em>}</span>
-          {!n.read&&<span className="notif-dot" aria-label="Belum dibaca"/>}
-        </button>)}
-      </div>
-    </div>}
-  </div>;
-}
 
 function MobileApp({ onExit, onDemoAction }: { onExit: () => void; onDemoAction: (label: string) => void }) {
   const [tab,setTab]=useState("home");
@@ -956,6 +799,52 @@ function DemoActionModal({ action, close }: { action: string; close: () => void 
   </div></div>;
 }
 
+type NavItem = { id: string; label: string; icon: IconName };
+const NAV_GROUPS: Record<"manager" | "admin", { label: string; items: NavItem[] }[]> = {
+  manager: [
+    { label: "Overview", items: [{ id: "dashboard", label: "Dashboard", icon: "grid" }] },
+    { label: "Beneficiary Management", items: [
+      { id: "beneficiaries", label: "Data Mustahik", icon: "users" }, { id: "monitoring", label: "Monitoring & Check-in", icon: "clipboard" },
+      { id: "graduation", label: "Graduation Status", icon: "award" }, { id: "warning", label: "Early Warning", icon: "alert" }, { id: "followup", label: "Follow-up Management", icon: "tasks" }] },
+    { label: "Program Management", items: [{ id: "programs", label: "Program Management", icon: "chart" }] },
+    { label: "Analytics & Reporting", items: [{ id: "insight", label: "Program Insight", icon: "trend" }, { id: "reports", label: "Impact Reports", icon: "report" }] },
+    { label: "System Management", items: [{ id: "settings", label: "Settings", icon: "settings" }] },
+  ],
+  admin: [
+    { label: "Overview", items: [{ id: "admin-dashboard", label: "Dashboard", icon: "grid" }] },
+    { label: "Beneficiary Management", items: [{ id: "beneficiaries", label: "Data Mustahik", icon: "users" }] },
+    { label: "Program Management", items: [{ id: "programs", label: "Program Management", icon: "chart" }, { id: "indicators", label: "Indicator Settings", icon: "settings" }] },
+    { label: "Analytics & Reporting", items: [{ id: "insight", label: "Program Insight", icon: "trend" }, { id: "reports", label: "Impact Reports", icon: "report" }] },
+    { label: "System Management", items: [{ id: "users", label: "User Management", icon: "person" }, { id: "audit", label: "Audit Log", icon: "shield" }, { id: "settings", label: "Settings", icon: "settings" }] },
+  ],
+};
+const PAGE_TITLES: Record<string, string> = { activities: "Semua Aktivitas", monitoring: "Monitoring & Check-in", beneficiaries: "Data Mustahik" };
+const pageFromHash = () => decodeURIComponent(location.hash.replace(/^#\/?/, "")) || "";
+const BEN_KEY = "tumbuh_ben_filters";
+const loadBenFilters = (): BenFilters => { try { return { ...DEFAULT_BEN_FILTERS, ...JSON.parse(sessionStorage.getItem(BEN_KEY) || "{}") }; } catch { return { ...DEFAULT_BEN_FILTERS }; } };
+
+function GlobalSearch({ onBen, onGo }: { onBen: (id: string) => void; onGo: (page: string, program?: string) => void }) {
+  const [q, setQ] = useState("");
+  const [res, setRes] = useState<any>(null);
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLInputElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === "/" && !/input|textarea|select/i.test((e.target as HTMLElement).tagName)) { e.preventDefault(); ref.current?.focus(); } }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, []);
+  useEffect(() => { const h = (e: MouseEvent) => { if (box.current && !box.current.contains(e.target as Node)) setOpen(false); }; document.addEventListener("mousedown", h); return () => document.removeEventListener("mousedown", h); }, []);
+  useEffect(() => { const t = q.trim(); if (t.length < 2) { setRes(null); return; } const h = setTimeout(() => api("/api/search?q=" + encodeURIComponent(t)).then(setRes).catch(() => {}), 220); return () => clearTimeout(h); }, [q]);
+  const pick = (fn: () => void) => { fn(); setOpen(false); setQ(""); };
+  const none = res && !res.beneficiaries.length && !res.programs.length && !res.followups.length;
+  return <div className="t-search" ref={box}>
+    <label><Icon name="search" size={17} /><input ref={ref} value={q} onFocus={() => setOpen(true)} onChange={(e) => { setQ(e.target.value); setOpen(true); }} onKeyDown={(e) => e.key === "Escape" && (setOpen(false), ref.current?.blur())} placeholder="Cari mustahik, ID, program, atau tugas..." aria-label="Pencarian global" /><kbd>/</kbd></label>
+    {open && res && <div className="t-search-pop" role="listbox">
+      {none && <p>Tidak ada hasil untuk "{q}".</p>}
+      {res.beneficiaries.length > 0 && <><h6>Mustahik</h6>{res.beneficiaries.map((b: any) => <button key={b.id} onClick={() => pick(() => onBen(b.id))}><b>{b.name}</b><small>{b.id} · {b.program} · {b.stage || b.status}{b.officer ? " · " + b.officer : ""}</small></button>)}</>}
+      {res.programs.length > 0 && <><h6>Program</h6>{res.programs.map((p: any) => <button key={p.name} onClick={() => pick(() => onGo("beneficiaries", p.name))}><b>{p.name}</b><small>Program · {p.status}</small></button>)}</>}
+      {res.followups.length > 0 && <><h6>Tindak lanjut</h6>{res.followups.map((f: any) => <button key={f.id} onClick={() => pick(() => onGo("followup"))}><b>{f.title}</b><small>Follow-up · {f.beneficiary_name}</small></button>)}</>}
+    </div>}
+  </div>;
+}
+
 export default function App() {
   const [authenticated,setAuthenticatedRaw]=useState(false);
   const [user,setUser]=useState<SessionUser|null>(null);
@@ -966,28 +855,29 @@ export default function App() {
   const [programs,setPrograms]=useState<string[]>([]);
   const [filters,setFilters]=useState<Filters>(loadPrefs());
   const [profileMenu,setProfileMenu]=useState(false);
-  const [searchQuery,setSearchQuery]=useState("");
-  const [searchResults,setSearchResults]=useState<any>(null);
+  const [navOpen,setNavOpen]=useState(false);
+  const [benFilters,setBenFiltersRaw]=useState<BenFilters>(loadBenFilters());
+  const setBenFilters=(f:BenFilters)=>{setBenFiltersRaw(f);sessionStorage.setItem(BEN_KEY,JSON.stringify(f));};
   const refresh=()=>setVersion(v=>v+1);
+  const [role,setRole]=useState<"manager" | "admin" | "field" | "beneficiary">("manager");
+  const [page,setPageRaw]=useState("dashboard");
+  const [mobile,setMobile]=useState(false);
+  const [assign,setAssign]=useState<any>(false);
+  const [checkinFor,setCheckinFor]=useState<string|null|false>(false);
+  const [followupFor,setFollowupFor]=useState<string|null|false>(false);
+  const [baselineFor,setBaselineFor]=useState<string|null|false>(false);
+  const [demoAction,setDemoAction]=useState<string | null>(null);
+  const home=(r:string)=>r==="admin"?"admin-dashboard":"dashboard";
+  const setPage=(p:string)=>{setPageRaw(p);setNavOpen(false);setProfileMenu(false);if(pageFromHash()!==p)history.pushState(null,"","#/"+p);window.scrollTo(0,0);};
+  useEffect(()=>{const h=()=>{const p=pageFromHash();if(p)setPageRaw(p);};window.addEventListener("popstate",h);return()=>window.removeEventListener("popstate",h);},[]);
   const setAuthenticated=(value:boolean)=>{
-    if(!value){ api("/api/auth/logout",{method:"POST"}).catch(()=>{}).finally(()=>setToken(null)); setUser(null); setPeople([]); setStats(null); setMobile(false); setProfileMenu(false); setPage("dashboard"); }
+    if(!value){ api("/api/auth/logout",{method:"POST"}).catch(()=>{}).finally(()=>setToken(null)); setUser(null); setPeople([]); setStats(null); setMobile(false); setProfileMenu(false); setPageRaw("dashboard"); history.replaceState(null,"",location.pathname); }
     setAuthenticatedRaw(value);
   };
-  const [role,setRole]=useState<"manager" | "admin" | "field" | "beneficiary">("manager");
-  const [page,setPage]=useState("dashboard");
-  const [mobile,setMobile]=useState(false);
-  const [profile,setProfile]=useState<Person | null>(null);
-  const [assign,setAssign]=useState<any>(false);
-  const [searchOpen,setSearchOpen]=useState(false);
-  const [demoAction,setDemoAction]=useState<string | null>(null);
-  const meta=useMemo(()=>pageMeta[page]||pageMeta.dashboard,[page]);
   const enter=(u:SessionUser)=>{
-    setDemoAction(null);
-    setUser(u);
-    setRole(u.role);
-    setAuthenticatedRaw(true);
+    setDemoAction(null); setUser(u); setRole(u.role); setAuthenticatedRaw(true);
     if (u.role === "field") setMobile(true);
-    else setPage(u.role === "admin" ? "admin-dashboard" : "dashboard");
+    else { const p=pageFromHash(); const allowed=u.role==="admin"?["admin-dashboard","programs","indicators","users","audit","beneficiaries","insight","reports","settings"]:["dashboard","beneficiaries","monitoring","graduation","warning","followup","programs","insight","reports","settings","activities"]; setPageRaw(p&&(allowed.includes(p)||p.startsWith("ben/"))?p:home(u.role)); }
   };
   useEffect(()=>{
     if(!getToken()) return;
@@ -1002,32 +892,39 @@ export default function App() {
     if(!authenticated||!user||!["manager","admin"].includes(user.role)) return;
     api(`/api/stats?program=${encodeURIComponent(filters.program)}&months=${filters.months}`).then(setStats).catch(()=>{});
   },[authenticated,user,version,filters]);
-  useEffect(()=>{
-    const q=searchQuery.trim();
-    if(q.length<2){setSearchResults(null);return;}
-    const t=setTimeout(()=>api(`/api/search?q=${encodeURIComponent(q)}`).then(setSearchResults).catch(()=>{}),250);
-    return ()=>clearTimeout(t);
-  },[searchQuery]);
   const logout=()=>{setDemoAction(null);setAuthenticated(false)};
-  const wrap=(node:React.ReactNode)=><DataContext.Provider value={{user,beneficiaries:people,version,refresh,stats,filters,setFilters,programs,logout,setUser}}>{node}</DataContext.Provider>;
-
+  const nav:Nav={
+    go:setPage,
+    openBen:(id)=>setPage("ben/"+id),
+    listBen:(f={})=>{setBenFilters({...DEFAULT_BEN_FILTERS,program:filters.program,...f});setPage("beneficiaries");},
+    checkin:(id)=>setCheckinFor(id||null),
+    followup:(id)=>setFollowupFor(id||null),
+    baseline:(id)=>setBaselineFor(id||null),
+    action:(label)=>setDemoAction(label),
+  };
+  const wrap=(node:React.ReactNode)=><DataContext.Provider value={{user,beneficiaries:people,version,refresh,stats,filters,setFilters,programs,logout,setUser}}><NavContext.Provider value={nav}>{node}<Toaster/>
+    {checkinFor!==false&&<CheckinWizard beneficiaryId={checkinFor||undefined} mobile={mobile} onClose={()=>setCheckinFor(false)}/>}
+    {followupFor!==false&&<FollowupModal beneficiaryId={followupFor||undefined} close={()=>setFollowupFor(false)}/>}
+    {baselineFor!==false&&<BaselineModal beneficiaryId={baselineFor||undefined} close={()=>setBaselineFor(false)}/>}
+  </NavContext.Provider></DataContext.Provider>;
   if (checking) return null;
   if (!authenticated) return <LoginScreen onLogin={enter}/>;
-
   if (role === "beneficiary") return wrap(<><BeneficiaryPortal onDemoAction={setDemoAction} onLogout={()=>{setDemoAction(null);setAuthenticated(false)}}/>{demoAction&&<DemoActionModal action={demoAction} close={()=>setDemoAction(null)}/>}</>);
+  if (mobile) return wrap(<><FieldApp onExit={()=>{ setDemoAction(null); if (role === "field") { setAuthenticated(false); setMobile(false); } else setMobile(false); }} onAction={setDemoAction}/>{demoAction&&<DemoActionModal action={demoAction} close={()=>setDemoAction(null)}/>}</>);
 
-  if (mobile) return wrap(<><MobileApp onDemoAction={setDemoAction} onExit={()=>{
-    setDemoAction(null);
-    if (role === "field") { setAuthenticated(false); setMobile(false); }
-    else setMobile(false);
-  }}/>{demoAction&&<DemoActionModal action={demoAction} close={()=>setDemoAction(null)}/>}</>);
-
+  const groups=NAV_GROUPS[role==="admin"?"admin":"manager"];
+  const benId=page.startsWith("ben/")?page.slice(4):null;
+  const current=benId?"beneficiaries":page;
+  const label=benId?(people.find(p=>p.id===benId)?.name||benId):(groups.flatMap(g=>g.items).find(i=>i.id===page)?.label||PAGE_TITLES[page]||pageMeta[page]?.[0]||"Dashboard");
+  const legacy=["graduation","warning","followup","insight","reports","settings","admin-dashboard","programs","users","indicators","audit"].includes(page);
   const renderPage=()=>{
-    if(page==="dashboard") return <Dashboard goTo={setPage}/>;
+    if(benId) return <BeneficiaryDetail id={benId}/>;
+    if(page==="dashboard") return <Dashboard2/>;
+    if(page==="activities") return <ActivitiesPage/>;
+    if(page==="beneficiaries") return <BeneficiaryList filters={benFilters} setFilters={setBenFilters}/>;
+    if(page==="monitoring") return <Monitoring2/>;
     if(page==="admin-dashboard") return <AdminDashboard goTo={setPage}/>;
     if(["programs","users","indicators","audit"].includes(page)) return <AdminDataPage type={page as "programs" | "users" | "indicators" | "audit"} onAction={setDemoAction}/>;
-    if(page==="beneficiaries") return <Beneficiaries openProfile={setProfile}/>;
-    if(page==="monitoring") return <Monitoring onAction={setDemoAction}/>;
     if(page==="graduation") return <Graduation onReview={setDemoAction}/>;
     if(page==="warning") return <Warning assign={(a)=>setAssign(a||true)}/>;
     if(page==="followup") return <Followup onOpen={setDemoAction}/>;
@@ -1035,47 +932,41 @@ export default function App() {
     if(page==="settings") return <SettingsPage/>;
     return <PlaceholderInsight/>;
   };
-
-  return wrap(
-    <>
-    <div className="app-shell" onClick={(event)=>{
-      const button=(event.target as HTMLElement).closest("button");
-      if(!button || button.closest(".notif-wrap,.side-nav,.side-bottom,.settings-grid,.command-hero,.story-card,.drawer-overlay,.modal-overlay,.warning-detail-backdrop")) return;
-      const label=button.textContent?.trim()||button.getAttribute("aria-label")||"Buka detail";
-      const handled=["Semua aktivitas","Lihat semua mustahik","Kelola program","Audit log","Buat Program Baru","Assign Follow-up","Mobile Field App","Pencarian","Export PDF","Excel","Notifikasi","Keluar","Profil","Lihat semua program","Lihat detail","Menyiapkan"];
-      if(button.closest(".top-actions,.global-search-wrap,.report-toolbar,.page-controls,.sidebar-user")) return;
-      if(!handled.some(x=>label.includes(x))) setDemoAction(label);
-    }}>
-      <aside className="sidebar">
+  const meta=pageMeta[page]||[label,""];
+  return wrap(<>
+    <div className={"t-shell"+(navOpen?" nav-open":"")}>
+      <aside className="t-side" aria-label="Navigasi utama">
         <Logo/>
-        <div className="workspace"><span className="workspace-mark">LT</span><div><small>INSTITUSI</small><b>LAZ Tumbuh Bersama</b></div><Icon name="chevron" size={15}/></div>
-        <nav className="side-nav"><span className="nav-label">{role==="admin"?"INSTITUTION ADMIN":"MONITORING PROGRAM"}</span>{(role==="admin"?adminNavItems:navItems).map(item=><button key={item.id} className={page===item.id?"active":""} onClick={()=>setPage(item.id)}><Icon name={item.icon}/><span>{item.label}</span>{item.id==="warning"&&(stats?.alerts.open??0)>0&&<i>{stats.alerts.open}</i>}</button>)}</nav>
-        <div className="side-bottom"><button className={page==="settings"?"active":""} onClick={()=>setPage("settings")}><Icon name="settings"/><span>Pengaturan</span></button><div className="sidebar-help"><span><Icon name="shield"/></span><b>Data Anda terlindungi</b><p>Akses dibatasi berdasarkan peran dan program.</p></div><div className="sidebar-user"><span className="avatar">{user?.initials}</span><div><b>{user?.name}</b><small>{user?.title}</small></div><button className="sidebar-logout" aria-label="Keluar" title="Keluar" onClick={logout}><Icon name="logout" size={18}/></button></div></div>
+        <div className="t-org"><span>LT</span><div><small>INSTITUSI</small><b>LAZ Tumbuh Bersama</b></div></div>
+        <nav className="t-nav">{groups.map(g=><div key={g.label}><div className="t-nav-label">{g.label}</div>{g.items.map(item=><button key={item.id} className={current===item.id?"active":""} aria-current={current===item.id?"page":undefined} onClick={()=>setPage(item.id)}><Icon name={item.icon} size={18}/><span>{item.label}</span>{item.id==="warning"&&(stats?.alerts.open??0)>0&&<i>{stats.alerts.open}</i>}</button>)}</div>)}</nav>
+        <div className="t-side-foot"><Avatar name={user?.name||"-"} size={34}/><div><b>{user?.name}</b><small>{user?.title}</small></div><button aria-label="Keluar" title="Keluar" onClick={logout}><Icon name="logout" size={17}/></button></div>
       </aside>
-      <main className="main">
-        <header className="topbar">
-          <div className="breadcrumb"><button className="breadcrumb-home" onClick={()=>setPage(role==="admin"?"admin-dashboard":"dashboard")} title="Kembali ke Dashboard">TUMBUH</button><Icon name="chevron" size={14}/><b>{meta[0]}</b></div>
-          <div className="top-actions">
-            <button className="mode-switch" onClick={()=>setMobile(true)}><span className="phone-mini">▯</span> Mobile Field App</button>
-            <button className="top-icon" aria-label="Pencarian" onClick={()=>setSearchOpen(!searchOpen)}><Icon name="search"/></button>
+      <main className="t-main">
+        <header className="t-top">
+          <button className="t-icon-btn t-menu-toggle" aria-label="Buka menu" onClick={()=>setNavOpen(!navOpen)}><Icon name="tasks" size={18}/></button>
+          <nav className="t-crumbs" aria-label="Breadcrumb"><button onClick={()=>setPage(home(role))}>TUMBUH</button><Icon name="chevron" size={13}/>{benId&&<><button onClick={()=>setPage("beneficiaries")}>Data Mustahik</button><Icon name="chevron" size={13}/></>}<b>{label}</b></nav>
+          <GlobalSearch onBen={(id)=>setPage("ben/"+id)} onGo={(p,program)=>{if(program)nav.listBen({program});else setPage(p);}}/>
+          <div className="t-top-actions">
+            <span className="t-chip-btn" title="Konteks program aktif" style={{cursor:"default"}}><Icon name="chart" size={15}/><span className="lbl">{filters.program}</span></span>
+            {role==="manager"&&<button className="t-chip-btn" onClick={()=>setMobile(true)} title="Pratinjau aplikasi petugas lapangan"><Icon name="clipboard" size={15}/><span className="lbl">Field App</span></button>}
             <NotificationBell onNavigate={(p)=>setPage(p)}/>
-            <span className="top-divider"/>
-            <div className="top-profile-wrap"><button className="top-profile" aria-label="Profil" aria-expanded={profileMenu} onClick={()=>setProfileMenu(!profileMenu)}><span className="avatar">{user?.initials}</span><div><b>{user?.name}</b><small>{user?.title}</small></div><Icon name="chevron" size={15}/></button>
-            {profileMenu&&<div className="top-profile-menu" role="menu"><div className="menu-head"><b>{user?.name}</b><small>{user?.email}</small></div><button role="menuitem" onClick={()=>{setProfileMenu(false);setPage(role==="admin"?"admin-dashboard":"dashboard")}}><Icon name="grid" size={17}/> Dashboard</button><button role="menuitem" onClick={()=>{setProfileMenu(false);setPage("settings")}}><Icon name="settings" size={17}/> Pengaturan</button><button role="menuitem" className="danger" onClick={logout}><Icon name="logout" size={17}/> Keluar</button></div>}</div>
+            <div className="t-profile"><button aria-label="Menu profil" aria-expanded={profileMenu} onClick={()=>setProfileMenu(!profileMenu)}><Avatar name={user?.name||"-"} size={32}/><div><b>{user?.name}</b><small>{user?.title}</small></div><Icon name="chevron" size={14}/></button>
+              {profileMenu&&<div className="t-menu" role="menu"><div className="head"><b>{user?.name}</b><small>{user?.email}</small></div><button role="menuitem" onClick={()=>setPage(home(role))}><Icon name="grid" size={16}/> Dashboard</button><button role="menuitem" onClick={()=>setPage("settings")}><Icon name="settings" size={16}/> Pengaturan</button><button role="menuitem" className="danger" onClick={logout}><Icon name="logout" size={16}/> Keluar</button></div>}</div>
           </div>
-          {searchOpen&&<div className="global-search-wrap"><label className="global-search"><Icon name="search"/><input autoFocus value={searchQuery} onChange={e=>setSearchQuery(e.target.value)} placeholder="Cari mustahik, program, atau tugas..."/><button onClick={()=>{setSearchOpen(false);setSearchQuery("")}}><Icon name="close" size={16}/></button></label>
-            {searchResults&&<div className="search-results">{[...searchResults.beneficiaries.map((b:any)=>({k:"b"+b.id,t:b.name,s:`${b.id} · ${b.program} · ${b.status}`,go:()=>{const p=people.find(x=>x.id===b.id);if(p)setProfile(p);}})),...searchResults.programs.map((p:any)=>({k:"p"+p.name,t:p.name,s:`Program · ${p.status}`,go:()=>{setFilters({...filters,program:p.name});setPage(role==="admin"?"programs":"dashboard")}})),...searchResults.followups.map((f:any)=>({k:"f"+f.id,t:f.title,s:`Follow-up · ${f.beneficiary_name}`,go:()=>setPage("followup")}))].map(r=><button key={r.k} onClick={()=>{r.go();setSearchOpen(false);setSearchQuery("")}}><b>{r.t}</b><small>{r.s}</small></button>)}
-              {searchResults.beneficiaries.length+searchResults.programs.length+searchResults.followups.length===0&&<p>Tidak ada hasil untuk "{searchQuery}".</p>}</div>}</div>}
         </header>
-        <div className="content">
-          <header className="page-header"><div><div className="title-row"><h1>{meta[0]}</h1></div><p>{meta[1]}</p></div>{page!=="settings"&&<div className="page-controls"><select className="filter-select" aria-label="Periode" value={filters.months} onChange={e=>setFilters({...filters,months:Number(e.target.value)})}><option value={3}>3 bulan terakhir</option><option value={6}>6 bulan terakhir</option><option value={12}>12 bulan terakhir</option></select><select className="program-select" aria-label="Program" value={filters.program} onChange={e=>setFilters({...filters,program:e.target.value})}><option>Semua Program</option>{programs.map(p=><option key={p}>{p}</option>)}</select></div>}</header>
-          {renderPage()}
+        <div className="t-content">
+          {legacy&&<div className="t-page-head"><div><h1>{meta[0]}</h1><p>{meta[1]}</p></div>{!["settings","users","audit","indicators"].includes(page)&&<div className="t-actions"><select className="t-select" aria-label="Program" value={filters.program} onChange={e=>setFilters({...filters,program:e.target.value})}><option>Semua Program</option>{programs.map(p=><option key={p}>{p}</option>)}</select><select className="t-select" aria-label="Periode" value={filters.months} onChange={e=>setFilters({...filters,months:Number(e.target.value)})}><option value={3}>3 bulan terakhir</option><option value={6}>6 bulan terakhir</option><option value={12}>12 bulan terakhir</option></select></div>}</div>}
+          {legacy?<div className="app-shell legacy-page" onClick={(event)=>{
+            const button=(event.target as HTMLElement).closest("button");
+            if(!button || button.closest(".notif-wrap,.settings-grid,.drawer-overlay,.modal-overlay,.warning-detail-backdrop,.report-toolbar")) return;
+            const lbl=button.textContent?.trim()||button.getAttribute("aria-label")||"Buka detail";
+            const handled=["Semua aktivitas","Lihat semua mustahik","Kelola program","Audit log","Buat Program Baru","Assign Follow-up","Export PDF","Excel","Keluar","Lihat semua program","Lihat detail","Menyiapkan","Detail","Assign","Tandai Ditinjau","Tutup"];
+            if(!handled.some(x=>lbl.includes(x))) setDemoAction(lbl);
+          }}>{renderPage()}</div>:renderPage()}
         </div>
       </main>
-      {profile&&<ProfileDrawer person={profile} close={()=>setProfile(null)} onReview={setDemoAction}/>}
       {assign&&<AssignModal alert={assign===true?null:assign} close={()=>setAssign(false)}/>}
     </div>
     {demoAction&&<DemoActionModal action={demoAction} close={()=>setDemoAction(null)}/>}
-    </>
-  );
+  </>);
 }

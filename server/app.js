@@ -3,6 +3,8 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { db, audit, ready } from "./db.js";
 import { computeStats, buildExport, toXlsx } from "./reports.js";
+import { dashboard, activities, loadAll, derive, listRow, beneficiaryDetail, schedule, completeness, STAGES, LEGACY_STATUS } from "./intel.js";
+import { BUSINESS } from "./db.js";
 
 const JWT_SECRET = process.env.JWT_SECRET || "dev-only-secret-ganti-di-produksi";
 if ((process.env.NODE_ENV === "production" || process.env.VERCEL) && !process.env.JWT_SECRET) {
@@ -62,6 +64,11 @@ async function auth(req, res, next) {
 }
 const allow = (...roles) => (req, res, next) =>
   roles.includes(req.user.role) ? next() : res.status(403).json({ error: "Anda tidak memiliki akses untuk tindakan ini." });
+// Batas akses data per mustahik: petugas hanya mustahik dampingannya, mustahik hanya dirinya sendiri.
+const canAccess = (user, b) => !!b && (user.role === "manager" || user.role === "admin"
+  || (user.role === "field" && b.officer === user.name) || (user.role === "beneficiary" && user.beneficiary_id === b.id));
+const officerScope = (user) => (user.role === "field" ? user.name : "");
+const num = (v) => { if (v === "" || v === null || v === undefined) return null; const n = Math.round(Number(String(v).replace(/[^\d.-]/g, ""))); return Number.isFinite(n) && n >= 0 && n < 1e11 ? n : NaN; };
 
 app.post("/api/auth/login", async (req, res) => {
   const identifier = clean(req.body?.identifier, 200)?.toLowerCase();
@@ -109,23 +116,64 @@ app.post("/api/auth/password", auth, async (req, res) => {
 
 // ---------- beneficiaries ----------
 app.get("/api/beneficiaries", auth, async (req, res) => {
-  const rows = req.user.role === "beneficiary"
-    ? (await db.prepare("SELECT * FROM beneficiaries WHERE id = ?").all(req.user.beneficiary_id))
-    : (await db.prepare("SELECT * FROM beneficiaries ORDER BY created_at DESC, id").all());
-  res.json(rows.map(beneficiaryDto));
+  const ctx = await loadAll();
+  const mine = ctx.people.filter((b) => canAccess(req.user, b)).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+  res.json(mine.map((b) => {
+    const r = derive(b, ctx);
+    const row = { ...beneficiaryDto(b), ...listRow(r) };
+    if (req.user.role === "beneficiary") { delete row.risk; delete row.riskReason; delete row.candidate; }
+    return row;
+  }));
 });
 
 app.get("/api/beneficiaries/:id", auth, async (req, res) => {
-  if (req.user.role === "beneficiary" && req.user.beneficiary_id !== req.params.id) return res.status(403).json({ error: "Akses ditolak." });
-  const b = (await db.prepare("SELECT * FROM beneficiaries WHERE id = ?").get(req.params.id));
+  const b = await db.prepare("SELECT * FROM beneficiaries WHERE id = ?").get(req.params.id);
   if (!b) return res.status(404).json({ error: "Mustahik tidak ditemukan." });
-  const checkins = (await db.prepare("SELECT * FROM checkins WHERE beneficiary_id = ? ORDER BY created_at DESC").all(b.id))
-    .map((c) => ({ ...c, date: fmtDate(c.created_at) }));
-  const interventions = (await db.prepare("SELECT * FROM interventions WHERE beneficiary_id = ? ORDER BY date DESC").all(b.id))
-    .map((i) => ({ ...i, date: fmtDate(i.date) }));
-  const baseline = (await db.prepare("SELECT * FROM baselines WHERE beneficiary_id = ? ORDER BY created_at LIMIT 1").get(b.id));
+  if (!canAccess(req.user, b)) return res.status(403).json({ error: "Akses ditolak." });
+  const detail = await beneficiaryDetail(b.id, { forBeneficiary: req.user.role === "beneficiary" });
   if (req.user.role !== "beneficiary") await audit(req.user.name, "Membuka profil mustahik", b.id);
-  res.json({ ...beneficiaryDto(b), initialStatus: b.initial_status, checkins, interventions, baseline: baseline ? { ...baseline, date: fmtDate(baseline.created_at) } : null });
+  res.json({ ...beneficiaryDto(b), ...detail });
+});
+
+// Ubah tahap pertumbuhan: hanya manajer, wajib alasan, tercatat di jejak tahap & audit log.
+app.patch("/api/beneficiaries/:id/stage", auth, allow("manager"), async (req, res) => {
+  const b = await db.prepare("SELECT * FROM beneficiaries WHERE id = ?").get(req.params.id);
+  if (!b) return res.status(404).json({ error: "Mustahik tidak ditemukan." });
+  const stage = clean(req.body.stage, 40), reason = clean(req.body.reason, 500);
+  if (!STAGES.includes(stage)) return res.status(400).json({ error: "Tahap tidak valid." });
+  if (stage === b.stage) return res.status(400).json({ error: "Mustahik sudah berada di tahap ini." });
+  if (!reason || reason.length < 10) return res.status(400).json({ error: "Tuliskan alasan perubahan (minimal 10 karakter)." });
+  if (stage === "Graduated" && !req.body.confirm) return res.status(400).json({ error: "Graduasi memerlukan konfirmasi persetujuan manajer." });
+  await db.batch([
+    db.prepare("INSERT INTO stage_history (beneficiary_id, from_stage, to_stage, reason, actor) VALUES (?,?,?,?,?)").bind(b.id, b.stage, stage, reason, req.user.name),
+    db.prepare("UPDATE beneficiaries SET stage = ?, status = ?, updated_at = datetime('now') WHERE id = ?").bind(stage, LEGACY_STATUS[stage], b.id),
+  ]);
+  await audit(req.user.name, "Mengubah tahap", b.id);
+  res.json({ ok: true });
+});
+
+app.get("/api/checkins/:id/evidence", auth, async (req, res) => {
+  const c = await db.prepare("SELECT c.evidence, b.* FROM checkins c JOIN beneficiaries b ON b.id = c.beneficiary_id WHERE c.id = ?").get(req.params.id);
+  if (!c || !c.evidence) return res.status(404).json({ error: "Bukti tidak ditemukan." });
+  if (!canAccess(req.user, c) || req.user.role === "beneficiary") return res.status(403).json({ error: "Akses ditolak." });
+  res.json({ evidence: c.evidence });
+});
+
+app.get("/api/dashboard", auth, allow("manager", "admin"), async (req, res) => {
+  const program = clean(req.query.program, 120);
+  const months = [3, 6, 12].includes(Number(req.query.months)) ? Number(req.query.months) : 6;
+  res.json(await dashboard({ program: program && program !== "Semua Program" ? program : "", months }));
+});
+
+app.get("/api/activities", auth, allow("manager", "admin"), async (req, res) => {
+  const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 20)), offset = Math.max(0, Number(req.query.offset) || 0);
+  const program = clean(req.query.program, 120);
+  res.json(await activities({ limit, offset, program: program && program !== "Semua Program" ? program : "" }));
+});
+
+app.get("/api/monitoring/schedule", auth, allow("manager", "admin", "field"), async (req, res) => {
+  const program = clean(req.query.program, 120);
+  res.json(await schedule({ officer: officerScope(req.user), program: program && program !== "Semua Program" ? program : "" }));
 });
 
 app.post("/api/beneficiaries", auth, allow("field", "manager", "admin"), async (req, res) => {
@@ -138,31 +186,65 @@ app.post("/api/beneficiaries", auth, allow("field", "manager", "admin"), async (
   const last = (await db.prepare("SELECT id FROM beneficiaries ORDER BY CAST(substr(id,5) AS INTEGER) DESC LIMIT 1").get());
   const id = `MST-${Number(last?.id.slice(4) || 24000) + 1}`;
   const colors = ["#DBEAFE", "#FEF3C7", "#D1FAE5", "#EDE9FE"];
-  (await db.prepare(`INSERT INTO beneficiaries (id,name,program,status,trend,last_checkin,color,phone,family_size,address,officer,consent_date,photo,initial_status)
-    VALUES (?,?,?,'Rentan','Stagnan',NULL,?,?,?,?,?,?,?,'Rentan')`).run(
+  const officer = req.user.role === "field" ? req.user.name : clean(req.body.officer, 120) || req.user.name;
+  (await db.prepare(`INSERT INTO beneficiaries (id,name,program,status,trend,last_checkin,color,phone,family_size,address,officer,consent_date,photo,initial_status,stage,business_type,business_category,updated_at)
+    VALUES (?,?,?,'Rentan','Stagnan',NULL,?,?,?,?,?,?,?,'Rentan','Baru Terdaftar',?,?,datetime('now'))`).run(
     id, name, program, colors[Math.floor(Math.random() * colors.length)], clean(req.body.phone, 30),
-    Number(req.body.familySize) || null, clean(req.body.address, 500), clean(req.body.officer, 120) || req.user.name,
-    clean(req.body.consentDate, 10) || today(), photo));
+    Number(req.body.familySize) || null, clean(req.body.address, 500), officer,
+    clean(req.body.consentDate, 10) || today(), photo, clean(req.body.businessType, 120) || BUSINESS[program]?.[0] || null, BUSINESS[program]?.[1] || null));
   await audit(req.user.name, "Mendaftarkan mustahik", id);
   res.status(201).json(beneficiaryDto((await db.prepare("SELECT * FROM beneficiaries WHERE id = ?").get(id))));
 });
 
 // ---------- check-ins, interventions, baselines ----------
+// Check-in selalu disimpan sebagai catatan BARU (riwayat tidak pernah ditimpa).
 app.post("/api/checkins", auth, allow("field", "manager"), async (req, res) => {
-  const b = (await db.prepare("SELECT * FROM beneficiaries WHERE id = ?").get(clean(req.body.beneficiaryId, 20)));
+  const body = req.body || {};
+  const b = await db.prepare("SELECT * FROM beneficiaries WHERE id = ?").get(clean(body.beneficiaryId, 20));
   if (!b) return res.status(400).json({ error: "Mustahik tidak ditemukan." });
-  const income = clean(req.body.incomeChange, 100) || "";
-  (await db.prepare("INSERT INTO checkins (beneficiary_id,officer,business_condition,income_change,basic_needs,note) VALUES (?,?,?,?,?,?)")
-    .run(b.id, req.user.name, clean(req.body.businessCondition, 200), income, clean(req.body.basicNeeds, 200), clean(req.body.note)));
+  if (!canAccess(req.user, b)) return res.status(403).json({ error: "Mustahik ini bukan dampingan Anda." });
+  const clientId = clean(body.clientId, 64);
+  if (clientId) {
+    const dup = await db.prepare("SELECT id FROM checkins WHERE client_id = ?").get(clientId);
+    if (dup) return res.json({ ok: true, id: dup.id, alreadySaved: true }); // sinkronisasi ulang: tidak membuat data ganda
+  }
+  const visit = clean(body.visitDate, 10) || today();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(visit) || visit > today()) return res.status(400).json({ error: "Tanggal kunjungan tidak valid atau di masa depan." });
+  if (visit < String(b.created_at).slice(0, 10)) return res.status(400).json({ error: "Tanggal kunjungan sebelum mustahik terdaftar." });
+  const n = {};
+  for (const k of ["revenue", "expenses", "netIncome", "customers", "assets", "householdIncome", "householdExpenses", "savings", "debt"]) {
+    n[k] = num(body[k]);
+    if (Number.isNaN(n[k])) return res.status(400).json({ error: `Nilai ${k} harus berupa angka positif.` });
+  }
+  if (n.netIncome == null && n.revenue != null && n.expenses != null) n.netIncome = n.revenue - n.expenses;
+  const condition = clean(body.businessCondition, 200), basic = clean(body.basicNeeds, 200);
+  if (!condition) return res.status(400).json({ error: "Kondisi usaha wajib diisi." });
+  if (!basic) return res.status(400).json({ error: "Pemenuhan kebutuhan dasar wajib diisi." });
+  const same = await db.prepare("SELECT id FROM checkins WHERE beneficiary_id = ? AND visit_date = ?").get(b.id, visit);
+  if (same && !body.confirmDuplicate) return res.status(409).json({ error: "Sudah ada check-in untuk mustahik ini pada tanggal yang sama.", duplicate: true });
+  let income = clean(body.incomeChange, 100);
+  const prev = await db.prepare("SELECT net_income FROM checkins WHERE beneficiary_id = ? AND net_income IS NOT NULL ORDER BY visit_date DESC, id DESC LIMIT 1").get(b.id);
+  if (!income && n.netIncome != null && prev) income = n.netIncome > prev.net_income * 1.03 ? "Meningkat" : n.netIncome < prev.net_income * 0.97 ? "Menurun dibanding bulan lalu" : "Relatif sama";
+  income = income || "Relatif sama";
+  const evidence = typeof body.evidence === "string" && body.evidence.startsWith("data:image/") && body.evidence.length < 2_500_000 ? body.evidence : null;
+  const row = { revenue: n.revenue, expenses: n.expenses, customers: n.customers, assets: n.assets, household_income: n.householdIncome, savings: n.savings, business_condition: condition, income_change: income, basic_needs: basic };
+  const info = await db.prepare(`INSERT INTO checkins (beneficiary_id,officer,business_condition,income_change,basic_needs,note,visit_date,revenue,expenses,net_income,customers,assets,
+      household_income,household_expenses,savings,debt,capital_use,training,mentoring,obstacles,assistance_needed,evidence,client_id,completeness,created_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,datetime('now'))`)
+    .run(b.id, req.user.name, condition, income, basic, clean(body.note), visit, n.revenue, n.expenses, n.netIncome, n.customers, n.assets,
+      n.householdIncome, n.householdExpenses, n.savings, n.debt, clean(body.capitalUse, 200), clean(body.training, 200), clean(body.mentoring, 200),
+      clean(body.obstacles), clean(body.assistanceNeeded), evidence, clientId, completeness(row));
   const trend = income.startsWith("Meningkat") ? "Membaik" : income.startsWith("Menurun") ? "Menurun" : "Stagnan";
-  (await db.prepare("UPDATE beneficiaries SET last_checkin = ?, trend = ? WHERE id = ?").run(today(), trend, b.id));
+  await db.prepare("UPDATE beneficiaries SET last_checkin = MAX(COALESCE(last_checkin, ''), ?), trend = ?, updated_at = datetime('now') WHERE id = ?").run(visit, trend, b.id);
   await audit(req.user.name, "Membuat check-in", b.id);
-  res.status(201).json({ ok: true });
+  res.status(201).json({ ok: true, id: info.lastInsertRowid, completeness: completeness(row) });
 });
 
 app.post("/api/interventions", auth, allow("field", "manager"), async (req, res) => {
   const id = clean(req.body.beneficiaryId, 20);
-  if (!(await db.prepare("SELECT 1 FROM beneficiaries WHERE id = ?").get(id))) return res.status(400).json({ error: "Mustahik tidak ditemukan." });
+  const target = await db.prepare("SELECT * FROM beneficiaries WHERE id = ?").get(id);
+  if (!target) return res.status(400).json({ error: "Mustahik tidak ditemukan." });
+  if (!canAccess(req.user, target)) return res.status(403).json({ error: "Mustahik ini bukan dampingan Anda." });
   (await db.prepare("INSERT INTO interventions (beneficiary_id,date,type,description,officer) VALUES (?,?,?,?,?)")
     .run(id, clean(req.body.date, 10) || today(), clean(req.body.type, 100) || "Pendampingan", clean(req.body.description), req.user.name));
   await audit(req.user.name, "Mencatat intervensi", id);
@@ -170,9 +252,19 @@ app.post("/api/interventions", auth, allow("field", "manager"), async (req, res)
 });
 
 app.post("/api/baselines", auth, allow("field", "manager"), async (req, res) => {
-  (await db.prepare("INSERT INTO baselines (beneficiary_id,business,business_age,dependents,basic_needs,note,officer) VALUES (?,?,?,?,?,?,?)")
-    .run(clean(req.body.beneficiaryId, 20), clean(req.body.business, 200), clean(req.body.businessAge, 50),
-      Number(req.body.dependents) || null, clean(req.body.basicNeeds, 200), clean(req.body.note), req.user.name));
+  const bid = clean(req.body.beneficiaryId, 20);
+  const target = bid ? await db.prepare("SELECT * FROM beneficiaries WHERE id = ?").get(bid) : null;
+  if (bid && !target) return res.status(400).json({ error: "Mustahik tidak ditemukan." });
+  if (target && !canAccess(req.user, target)) return res.status(403).json({ error: "Mustahik ini bukan dampingan Anda." });
+  const v = {};
+  for (const k of ["revenue", "expenses", "customers", "assets", "householdIncome", "savings", "debt"]) { v[k] = num(req.body[k]); if (Number.isNaN(v[k])) return res.status(400).json({ error: `Nilai ${k} harus berupa angka positif.` }); }
+  (await db.prepare("INSERT INTO baselines (beneficiary_id,business,business_age,dependents,basic_needs,note,officer,revenue,expenses,net_income,customers,assets,household_income,savings,debt) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+    .run(bid, clean(req.body.business, 200), clean(req.body.businessAge, 50),
+      Number(req.body.dependents) || null, clean(req.body.basicNeeds, 200), clean(req.body.note), req.user.name,
+      v.revenue, v.expenses, v.revenue != null && v.expenses != null ? v.revenue - v.expenses : null, v.customers, v.assets, v.householdIncome, v.savings, v.debt));
+  if (target?.stage === "Baru Terdaftar") await db.batch([
+    db.prepare("INSERT INTO stage_history (beneficiary_id, from_stage, to_stage, reason, actor) VALUES (?,?,?,?,?)").bind(target.id, "Baru Terdaftar", "Dalam Pendampingan", "Baseline selesai", req.user.name),
+    db.prepare("UPDATE beneficiaries SET stage = 'Dalam Pendampingan', updated_at = datetime('now') WHERE id = ?").bind(target.id)]);
   await audit(req.user.name, "Mencatat baseline", clean(req.body.beneficiaryId, 20) || "Draft baseline");
   res.status(201).json({ ok: true });
 });
@@ -259,9 +351,11 @@ app.post("/api/followups", auth, allow("manager"), async (req, res) => {
   const alert = req.body.alertId ? (await db.prepare("SELECT * FROM alerts WHERE id = ?").get(req.body.alertId)) : null;
   const title = clean(req.body.title, 200) || (alert ? `Tindak lanjut: ${alert.reason}` : null);
   if (!title) return res.status(400).json({ error: "Judul tugas wajib diisi." });
-  const info = (await db.prepare("INSERT INTO followups (title,beneficiary_name,program,officer,due,status,priority,instruction,alert_id) VALUES (?,?,?,?,?,'PENDING',?,?,?)")
-    .run(title, alert?.name || clean(req.body.beneficiaryName, 120) || "-", alert?.program || clean(req.body.program, 120) || "-",
-      officer, clean(req.body.due, 10) || today(), alert?.severity === "Kritis" ? "Tinggi" : "Sedang", clean(req.body.instruction), alert?.id ?? null));
+  const ben = alert?.beneficiary_id || clean(req.body.beneficiaryId, 20) ? await db.prepare("SELECT * FROM beneficiaries WHERE id = ?").get(alert?.beneficiary_id || clean(req.body.beneficiaryId, 20)) : null;
+  const priority = ["Tinggi", "Sedang", "Rendah"].includes(req.body.priority) ? req.body.priority : alert?.severity === "Kritis" ? "Tinggi" : "Sedang";
+  const info = (await db.prepare("INSERT INTO followups (title,beneficiary_name,program,officer,due,status,priority,instruction,alert_id,beneficiary_id,category,created_at) VALUES (?,?,?,?,?,'PENDING',?,?,?,?,?,date('now'))")
+    .run(title, alert?.name || ben?.name || clean(req.body.beneficiaryName, 120) || "-", alert?.program || ben?.program || clean(req.body.program, 120) || "-",
+      officer, clean(req.body.due, 10) || today(), priority, clean(req.body.instruction), alert?.id ?? null, ben?.id ?? null, clean(req.body.category, 60) || "Pendampingan usaha"));
   if (alert) (await db.prepare("UPDATE alerts SET officer = ? WHERE id = ?").run(officer, alert.id));
   await audit(req.user.name, "Assign follow-up", alert?.beneficiary_id || alert?.name || title);
   res.status(201).json({ id: Number(info.lastInsertRowid) });
@@ -271,8 +365,9 @@ app.patch("/api/followups/:id", auth, allow("manager", "field"), async (req, res
   const f = (await db.prepare("SELECT * FROM followups WHERE id = ?").get(req.params.id));
   if (!f) return res.status(404).json({ error: "Tugas tidak ditemukan." });
   const status = ["PENDING", "IN PROGRESS", "NEEDS REVIEW", "COMPLETED"].includes(req.body.status) ? req.body.status : f.status;
-  (await db.prepare("UPDATE followups SET status = ?, result = COALESCE(?, result), decision = COALESCE(?, decision), priority = CASE WHEN ? = 'COMPLETED' THEN 'Selesai' ELSE priority END WHERE id = ?")
-    .run(status, clean(req.body.result), clean(req.body.decision, 200), status, f.id));
+  if (req.user.role === "field" && f.officer !== req.user.name) return res.status(403).json({ error: "Tugas ini bukan milik Anda." });
+  (await db.prepare("UPDATE followups SET status = ?, result = COALESCE(?, result), decision = COALESCE(?, decision), priority = CASE WHEN ? = 'COMPLETED' THEN 'Selesai' ELSE priority END, completed_at = CASE WHEN ? = 'COMPLETED' THEN COALESCE(completed_at, date('now')) ELSE completed_at END WHERE id = ?")
+    .run(status, clean(req.body.result), clean(req.body.decision, 200), status, status, f.id));
   await audit(req.user.name, "Memperbarui follow-up", f.title);
   res.json({ ok: true });
 });
@@ -325,7 +420,7 @@ app.get("/api/search", auth, allow("manager", "admin", "field"), async (req, res
   const q = `%${(clean(req.query.q, 80) || "").toLowerCase()}%`;
   if (q === "%%") return res.json({ beneficiaries: [], programs: [], followups: [] });
   res.json({
-    beneficiaries: (await db.prepare("SELECT id, name, program, status FROM beneficiaries WHERE lower(name) LIKE ? OR lower(id) LIKE ? ORDER BY name LIMIT 6").all(q, q)),
+    beneficiaries: (await db.prepare(`SELECT id, name, program, status, stage, officer FROM beneficiaries WHERE (lower(name) LIKE ? OR lower(id) LIKE ?) ${req.user.role === "field" ? "AND officer = ?" : ""} ORDER BY name LIMIT 6`).all(q, q, ...(req.user.role === "field" ? [req.user.name] : []))),
     programs: (await db.prepare("SELECT name, status FROM programs WHERE lower(name) LIKE ? LIMIT 4").all(q)),
     followups: (await db.prepare("SELECT id, title, beneficiary_name FROM followups WHERE lower(title) LIKE ? OR lower(beneficiary_name) LIKE ? LIMIT 4").all(q, q)),
   });

@@ -65,8 +65,21 @@ Tambahkan `DATABASE_URL` dan `DATABASE_AUTH_TOKEN` untuk memakai Turso; tanpa it
 | `GET /api/export/:kind?format=json\|xlsx` | sesuai jenis | Data ekspor PDF / file Excel |
 | `GET /api/notifications`, `POST /api/notifications/read` | semua | Notifikasi per peran |
 | `PATCH /api/auth/profile`, `POST /api/auth/password` | semua | Pengaturan akun |
+| `GET /api/dashboard?program=&months=` | manager, admin | 6 KPI + pembanding periode, tahap pertumbuhan, tren dampak, perlu perhatian |
+| `GET /api/activities` | manager, admin | Umpan aktivitas (dari audit log) |
+| `GET /api/monitoring/schedule` | manager, admin, petugas (miliknya) | Jadwal terlambat / mendatang / selesai / kunjungan tambahan + kualitas data |
+| `PATCH /api/beneficiaries/:id/stage` | manager | Ubah tahap pertumbuhan (alasan wajib; Graduated perlu konfirmasi) |
+| `GET /api/checkins/:id/evidence` | sesuai akses mustahik | Foto bukti kunjungan |
 
 Setiap perubahan dicatat di audit log.
+
+## Tahap pertumbuhan & analitik
+
+- Lima tahap: Baru Terdaftar → Dalam Pendampingan → Berkembang → Menuju Mandiri → Graduated. Riwayat perubahan disimpan di `stage_history`; pindah ke Graduated hanya lewat persetujuan manajer.
+- Risiko, status monitoring, dan kandidat graduasi dihitung dengan **aturan transparan** di `server/intel.js` (bukan AI). Aturannya ditampilkan di aplikasi.
+- Check-in tidak pernah menimpa data lama. Duplikat pada tanggal yang sama perlu konfirmasi; `clientId` mencegah kiriman ganda dari antrean offline.
+- **Data contoh:** angka ekonomi (omzet, pendapatan, tabungan, dst.) untuk data awal dibuat otomatis dan ditandai `is_sample = 1`. Di aplikasi muncul label "Data contoh". Data yang diinput pengguna tidak pernah ditandai contoh.
+- Migrasi skema (`migrateV2` di `server/db.js`) bersifat aditif dan berjalan otomatis sekali saat server pertama kali menyala, termasuk di Turso.
 
 ## Struktur
 
@@ -75,5 +88,9 @@ Setiap perubahan dicatat di audit log.
 - `api/index.js` — entry point fungsi Vercel
 - `server/db.js` — koneksi database (Turso/libSQL atau file lokal), skema & data awal
 - `server/reports.js` — statistik dashboard & data ekspor
-- `src/App.tsx` — semua layar
+- `server/intel.js` — aturan tahap, risiko, KPI dashboard, detail mustahik, jadwal monitoring
+- `src/App.tsx` — shell aplikasi (navigasi per peran, pencarian global, breadcrumb) + halaman lama
+- `src/core.tsx` — komponen & utilitas bersama
+- `src/pages/` — Dashboard, Data Mustahik + detail, Monitoring, wizard check-in 6 langkah, aplikasi petugas lapangan
+- `src/ui.css`, `src/pages/field.css` — design system baru
 - `src/api.ts` — klien API + penyimpanan token
