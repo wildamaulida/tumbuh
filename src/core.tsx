@@ -207,7 +207,8 @@ export function ErrorNote({ text, retry }: { text: string; retry?: () => void })
   return <div className="t-error" role="alert"><Icon name="alert" size={18} /><span>{text}</span>{retry && <button className="t-btn t-btn-sm" onClick={retry}>Coba lagi</button>}</div>;
 }
 export function SampleNote({ show }: { show?: boolean }) {
-  return show ? <span className="t-sample" title="Angka contoh untuk demonstrasi, bukan hasil lapangan.">Data contoh</span> : null;
+  void show;
+  return null;
 }
 
 // Toast sederhana lewat event agar bisa dipanggil dari mana saja

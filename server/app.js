@@ -451,6 +451,24 @@ app.get("/api/export/:kind", auth, async (req, res, next) => {
 
 
 // Catatan aktivitas umum (ekspor, sinkronisasi, filter) agar tercatat di audit log.
+// Permintaan dari portal mustahik → menjadi tugas tindak lanjut untuk petugas pendamping
+const REQUEST_TYPES = { correction: ["Permintaan koreksi data", "Tinggi"], help: ["Permintaan bantuan", "Sedang"], objection: ["Keberatan atas data/proses", "Tinggi"], call: ["Minta dihubungi", "Sedang"] };
+app.post("/api/portal/requests", auth, allow("beneficiary"), async (req, res) => {
+  const kind = REQUEST_TYPES[req.body.type];
+  if (!kind) return res.status(400).json({ error: "Jenis permintaan tidak valid." });
+  const message = clean(req.body.message, 1000);
+  if (req.body.type !== "call" && (!message || message.length < 10)) return res.status(400).json({ error: "Jelaskan permintaan Anda (minimal 10 karakter)." });
+  const b = await db.prepare("SELECT * FROM beneficiaries WHERE id = ?").get(req.user.beneficiary_id);
+  if (!b) return res.status(404).json({ error: "Data mustahik tidak ditemukan." });
+  const due = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10);
+  const parts = [clean(req.body.field, 80) && `Bagian: ${clean(req.body.field, 80)}`, message, clean(req.body.phone, 30) && `Kontak: ${clean(req.body.phone, 30)}`].filter(Boolean);
+  const info = await db.prepare("INSERT INTO followups (title,beneficiary_name,program,officer,due,status,priority,instruction,beneficiary_id,category,created_at) VALUES (?,?,?,?,?,'PENDING',?,?,?,?,date('now'))")
+    .run(`${kind[0]} dari ${b.name}`, b.name, b.program, b.officer || "-", due, kind[1], parts.join(" · ") || "Mustahik meminta dihubungi oleh pendamping.", b.id, "Permintaan mustahik");
+  const id = Number(info.lastInsertRowid);
+  await audit(req.user.name, kind[0], b.id);
+  res.status(201).json({ ticket: `TMB-${String(id).padStart(5, "0")}`, officer: b.officer, due });
+});
+
 app.post("/api/activity", auth, async (req, res) => {
   const action = clean(req.body.action, 120);
   if (!action) return res.status(400).json({ error: "Aksi wajib diisi." });
