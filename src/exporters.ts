@@ -36,7 +36,10 @@ export async function downloadExcel(kind: ExportKind, params: Record<string, str
 }
 
 export async function downloadPdf(kind: ExportKind, params: Record<string, string | undefined> = {}) {
-  const data = await api<ExportData>(`/api/export/${kind}?${query({ ...params, format: "json" })}`);
+  const [data, inst] = await Promise.all([
+    api<ExportData>(`/api/export/${kind}?${query({ ...params, format: "json" })}`),
+    api<{ institution: string; reportFooter: string; address: string }>("/api/settings").catch(() => null),
+  ]);
   const [{ jsPDF }, { autoTable }] = await Promise.all([import("jspdf"), import("jspdf-autotable")]);
   const doc = new jsPDF();
   const navy: [number, number, number] = [11, 45, 91];
@@ -50,7 +53,7 @@ export async function downloadPdf(kind: ExportKind, params: Record<string, strin
   doc.text("TUMBUH", 16, 16);
   doc.setFont("helvetica", "normal");
   doc.setFontSize(10);
-  doc.text("Graduation Intelligence · LAZ Tumbuh Bersama", 16, 25);
+  doc.text(`Graduation Intelligence · ${inst?.institution || "LAZ Tumbuh Bersama"}`, 16, 25);
   doc.setTextColor(23, 43, 77);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(15);
@@ -103,7 +106,7 @@ export async function downloadPdf(kind: ExportKind, params: Record<string, strin
     doc.setPage(p);
     doc.setFontSize(7.5);
     doc.setTextColor(100, 116, 139);
-    doc.text("Data agregat dan terdeidentifikasi kecuali dinyatakan lain. Keputusan status tetap melalui tinjauan manusia.", 16, 289);
+    doc.text(doc.splitTextToSize(inst?.reportFooter || "Data agregat dan terdeidentifikasi kecuali dinyatakan lain. Keputusan status tetap melalui tinjauan manusia.", 150)[0], 16, 289);
     doc.text(`Halaman ${p} dari ${pages}`, 194, 289, { align: "right" });
   }
   doc.save(`TUMBUH-${slug(data.title)}.pdf`);

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import IntelligencePanel from "./Intelligence";
 import { Icon, type IconName, useData, useApi, useNav, Badge, Skeleton, Empty, ErrorNote, SampleNote, LineChart, rp, fmtNum, timeAgo, STAGE_COLOR, RISK_TONE } from "../core";
 
 type Kpi = { key: string; label: string; value: number; prev: number; change: number; changePct: number | null; unit: string; note: string; good: "up" | "down"; pp?: boolean };
@@ -87,6 +88,8 @@ export default function Dashboard() {
           </button>
         : <div key={k.key} className="t-kpi"><Skeleton rows={3} /></div>)}
     </div>
+
+    <IntelligencePanel />
 
     <section className="t-card">
       <div className="t-card-head"><div><h2>Mustahik Growth Overview</h2><p>Sebaran mustahik di lima tahap pertumbuhan · klik tahap untuk melihat daftarnya</p></div>

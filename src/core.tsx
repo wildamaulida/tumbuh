@@ -135,7 +135,7 @@ export function Pager({page,pages,setPage,total,suffix=""}:{page:number;pages:nu
     <button disabled={page>=pages} onClick={()=>setPage(page+1)} aria-label="Halaman berikutnya">›</button></div></div>;
 }
 
-export type Notif={key:string;kind:"danger"|"warning"|"info"|"success";title:string;body:string;time:string|null;page:string;read:boolean};
+export type Notif={key:string;cat?:string;kind:"danger"|"warning"|"info"|"success";title:string;body:string;time:string|null;page:string;read:boolean};
 export function relTime(iso:string|null){
   if(!iso) return "";
   const d=new Date(iso); const diff=(Date.now()-d.getTime())/1000;
@@ -148,7 +148,7 @@ export function relTime(iso:string|null){
   return d.toLocaleDateString("id-ID",{day:"numeric",month:"short",year:"numeric"});
 }
 export const NOTIF_ICON:Record<Notif["kind"],IconName>={danger:"alert",warning:"clock",info:"bell",success:"check"};
-export function NotificationBell({onNavigate,className="top-icon notification",size}:{onNavigate:(page:string)=>void;className?:string;size?:number}){
+export function NotificationBell({onNavigate,className="top-icon notification",size,onAll}:{onNavigate:(page:string)=>void;className?:string;size?:number;onAll?:()=>void}){
   const {version}=useData();
   const [data,setData]=useState<{items:Notif[];unread:number}>({items:[],unread:0});
   const [open,setOpen]=useState(false);
@@ -171,6 +171,7 @@ export function NotificationBell({onNavigate,className="top-icon notification",s
           {!n.read&&<span className="notif-dot" aria-label="Belum dibaca"/>}
         </button>)}
       </div>
+      {onAll&&<button className="notif-all" onClick={()=>{setOpen(false);onAll()}}>Lihat semua notifikasi →</button>}
     </div>}
   </div>;
 }

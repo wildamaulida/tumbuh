@@ -527,3 +527,249 @@ export async function impactReport({ program = "", months = 12 } = {}) {
     ],
   };
 }
+
+// ---------------- Fase 4: Program, Indikator, Kualitas Data, TUMBUH Intelligence ----------------
+export const METRIC_KEYS = { revenue: "Omzet usaha", net_income: "Pendapatan bersih", assets: "Aset usaha", savings: "Tabungan", household_income: "Pendapatan rumah tangga",
+  debt: "Kewajiban utang", customers: "Jumlah pelanggan", expenses: "Biaya usaha", household_expenses: "Pengeluaran rumah tangga",
+  basic_needs: "Kebutuhan dasar (check-in)", business_condition: "Kondisi usaha (check-in)" };
+export const SCORING = ["Naik dari baseline", "Turun dari baseline", "Kategori target", "Dalam rentang", "Belum ditentukan"];
+
+/** Skor indikator: % mustahik yang mencapai target tiap indikator aktif; indeks = rata-rata berbobot. */
+export function indicatorScores(rows, indicators) {
+  const active = rows.filter((r) => !r.graduated);
+  const items = indicators.map((ind) => {
+    const k = ind.metric_key;
+    const base = { id: ind.id, name: ind.name, category: ind.category, weight: ind.weight || 0, scoring: ind.scoring, status: ind.status, metric: k };
+    if (ind.status !== "Aktif") return { ...base, score: null, n: 0, note: `Status ${ind.status.toLowerCase()} — belum dihitung` };
+    if (!k || !METRIC_KEYS[k]) return { ...base, score: null, n: 0, note: "Belum terhubung ke formulir pengumpulan data" };
+    let pool, ok;
+    if (k === "basic_needs" || k === "business_condition") {
+      pool = active.filter((r) => r.last?.[k]);
+      ok = (r) => (k === "basic_needs" ? r.last.basic_needs === "Terpenuhi" : /berkembang/i.test(r.last.business_condition));
+    } else if (ind.scoring === "Dalam rentang") {
+      pool = active.filter((r) => r.latestNum(k) != null);
+      ok = (r) => { const v = r.latestNum(k); return (ind.min_value == null || v >= ind.min_value) && (ind.max_value == null || v <= ind.max_value); };
+    } else {
+      pool = active.filter((r) => r.baseline?.[k] != null && r.latestNum(k) != null);
+      ok = ind.scoring === "Turun dari baseline" ? (r) => r.latestNum(k) < r.baseline[k] || r.latestNum(k) === 0 : (r) => r.latestNum(k) > r.baseline[k];
+    }
+    if (!pool.length) return { ...base, score: null, n: 0, note: "Belum ada data" };
+    return { ...base, score: pct(pool.filter(ok).length, pool.length), n: pool.length, note: null };
+  });
+  const scored = items.filter((i) => i.score != null && i.weight > 0);
+  const w = scored.reduce((a, i) => a + i.weight, 0);
+  return { index: w ? Math.round(scored.reduce((a, i) => a + i.score * i.weight, 0) / w) : null, weightUsed: w, items };
+}
+
+async function programContext() {
+  const [ctx, programs, indicators] = await Promise.all([loadAll(), db.prepare("SELECT * FROM programs ORDER BY id").all(), db.prepare("SELECT * FROM indicators ORDER BY id").all()]);
+  const values = await db.prepare("SELECT i.beneficiary_id, i.type, i.value, i.date, b.program FROM interventions i JOIN beneficiaries b ON b.id = i.beneficiary_id").all();
+  return { ctx, programs, indicators, values };
+}
+const programDto = (p) => ({ id: p.id, name: p.name, description: p.description, objectives: p.objectives, start: p.start_date, end: p.end_date, period: p.period,
+  budget: p.budget, interventionTypes: (p.intervention_types || "").split(",").map((x) => x.trim()).filter(Boolean), manager: p.manager, status: p.status });
+
+/** Daftar program beserta ringkasan kinerja, tanpa mencampur data mustahik antar program. */
+export async function programsOverview() {
+  const { ctx, programs, indicators, values } = await programContext();
+  const now = Date.now(), start = periodOf(6).start;
+  const all = ctx.people.map((b) => derive(b, ctx, now)).filter(Boolean);
+  return programs.map((p) => {
+    const rows = all.filter((r) => r.b.program === p.name);
+    const used = values.filter((v) => v.program === p.name).reduce((a, v) => a + (v.value || 0), 0);
+    return { ...programDto(p), ...programRow(p.name, rows, ctx, start, now), used, usedPct: p.budget ? pct(used, p.budget) : null,
+      officers: [...new Set(rows.map((r) => r.b.officer).filter(Boolean))].sort(), index: indicatorScores(rows, indicators).index };
+  });
+}
+
+/** Halaman detail program. */
+export async function programDetail(id) {
+  const { ctx, programs, indicators, values } = await programContext();
+  const p = programs.find((x) => String(x.id) === String(id));
+  if (!p) return null;
+  const now = Date.now(), { start, label } = periodOf(6);
+  const rows = ctx.people.filter((b) => b.program === p.name).map((b) => derive(b, ctx, now)).filter(Boolean);
+  const mine = values.filter((v) => v.program === p.name);
+  const used = mine.reduce((a, v) => a + (v.value || 0), 0);
+  const byType = Object.entries(mine.reduce((m, v) => { m[v.type] = m[v.type] || { n: 0, value: 0 }; m[v.type].n++; m[v.type].value += v.value || 0; return m; }, {}))
+    .map(([type, x]) => ({ type, ...x })).sort((a, b) => b.value - a.value);
+  const RISKS = ["Kritis", "Waspada", "Perhatian", "Aman"];
+  const active = rows.filter((r) => !r.graduated);
+  const d0 = new Date(now);
+  const trend = [];
+  for (let i = 5; i >= 0; i--) {
+    const end = Math.min(now, monthEnd(d0.getUTCFullYear(), d0.getUTCMonth() - i));
+    const rs = ctx.people.filter((b) => b.program === p.name).map((b) => derive(b, ctx, end)).filter((r) => r && !r.graduated);
+    const measured = rs.filter((r) => netPctOf(r) != null);
+    const due = rs.filter((r) => end - t(r.b.created_at) >= 30 * DAY);
+    trend.push({ label: `${MONTHS[new Date(end).getUTCMonth()]} ${String(new Date(end).getUTCFullYear()).slice(2)}`,
+      positive: measured.length ? pct(measured.filter((r) => netPctOf(r) > 0).length, measured.length) : null,
+      monitoring: due.length ? pct(due.filter((r) => r.last && r.since <= 30).length, due.length) : null, n: rs.length });
+  }
+  const officers = [...new Set(rows.map((r) => r.b.officer).filter(Boolean))].sort().map((o) => {
+    const m = active.filter((r) => r.b.officer === o), due = m.filter((r) => now - t(r.b.created_at) >= 30 * DAY);
+    return { name: o, active: m.length, monitoringPct: due.length ? pct(due.filter((r) => r.last && r.since <= 30).length, due.length) : null, atRisk: m.filter((r) => r.risk === "Kritis" || r.risk === "Waspada").length };
+  });
+  return {
+    program: { ...programDto(p), used, usedPct: p.budget ? pct(used, p.budget) : null },
+    period: label, summary: programRow(p.name, rows, ctx, start, now),
+    stages: STAGES.map((s) => ({ stage: s, n: rows.filter((r) => r.stage === s).length })),
+    risks: RISKS.map((k) => ({ risk: k, n: active.filter((r) => r.risk === k).length })),
+    monitoring: ["Terkini", "Jatuh tempo", "Terlambat", "Belum jadwal"].map((k) => ({ status: k, n: active.filter((r) => r.monitoring === k).length })),
+    budget: { total: p.budget, used, byType, perBeneficiary: rows.length ? Math.round(used / rows.length) : null },
+    trend, officers, indicators: indicatorScores(rows, indicators),
+  };
+}
+
+/** Pusat kualitas data. */
+export async function dataQuality({ program = "", officer = "" } = {}) {
+  const ctx = await loadAll();
+  const now = Date.now();
+  const people = ctx.people.filter(inProgram(program)).filter((b) => !officer || b.officer === officer);
+  const rows = people.map((b) => derive(b, ctx, now)).filter(Boolean);
+  const users = await db.prepare("SELECT name, status FROM users WHERE role = 'field'").all();
+  const activeOfficers = new Set(users.filter((u) => u.status === "Aktif").map((u) => u.name));
+  const norm = (s) => (s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const phoneKey = (s) => (s || "").replace(/\D/g, "").replace(/^62/, "0");
+  const byName = new Map(), byPhone = new Map();
+  for (const b of ctx.people) {
+    const nk = norm(b.name) + "|" + b.program; (byName.get(nk) || byName.set(nk, []).get(nk)).push(b.id);
+    const pk = phoneKey(b.phone); if (pk.length >= 9) (byPhone.get(pk) || byPhone.set(pk, []).get(pk)).push(b.id);
+  }
+  const TYPES = {
+    profile: "Profil belum lengkap", baseline: "Baseline belum ada", overdue: "Monitoring terlambat", duplicate: "Kemungkinan data ganda",
+    invalid: "Nilai tidak wajar", evidence: "Bukti kunjungan belum ada", officer: "Petugas tidak aktif / belum ditugaskan",
+  };
+  const issues = [];
+  const add = (r, type, detail, fix) => issues.push({ id: r.b.id, name: r.b.name, program: r.b.program, officer: r.b.officer || "-", stage: r.stage, type, label: TYPES[type], detail, fix });
+  for (const r of rows) {
+    const b = r.b;
+    const missing = [["telepon", b.phone], ["alamat", b.address], ["jumlah anggota keluarga", b.family_size], ["persetujuan data", b.consent_date], ["jenis usaha", b.business_type]].filter(([, v]) => v == null || v === "").map(([k]) => k);
+    if (missing.length) add(r, "profile", `Belum diisi: ${missing.join(", ")}`, "Lengkapi profil pada kunjungan berikutnya");
+    if (r.graduated) continue;
+    if (!r.baseline) add(r, "baseline", `Terdaftar ${Math.floor((now - t(b.created_at)) / DAY)} hari tanpa asesmen baseline`, "Lakukan asesmen baseline");
+    else if (METRICS.some(([k]) => r.baseline[k] == null)) add(r, "baseline", "Baseline ada, tetapi angka ekonomi belum lengkap", "Lengkapi angka baseline");
+    if (r.monitoring === "Terlambat") add(r, "overdue", r.last ? `Check-in terakhir ${r.since} hari lalu` : `Belum pernah check-in (${r.since} hari)`, "Jadwalkan kunjungan");
+    if (!b.officer || !activeOfficers.has(b.officer)) add(r, "officer", b.officer ? `${b.officer} berstatus nonaktif` : "Belum ada petugas pendamping", "Alihkan ke petugas aktif");
+    const dupN = (byName.get(norm(b.name) + "|" + b.program) || []).filter((x) => x !== b.id);
+    const dupP = (byPhone.get(phoneKey(b.phone)) || []).filter((x) => x !== b.id);
+    if (dupN.length || dupP.length) add(r, "duplicate", [dupN.length ? `Nama sama dengan ${dupN.join(", ")}` : "", dupP.length ? `Telepon sama dengan ${dupP.join(", ")}` : ""].filter(Boolean).join(" · "), "Periksa dan gabungkan bila orang yang sama");
+    const l = r.last;
+    if (l) {
+      const bad = [];
+      if (l.revenue != null && l.expenses != null && l.expenses > l.revenue * 3 && l.revenue > 0) bad.push("biaya > 3× omzet");
+      if (l.revenue != null && l.expenses != null && l.net_income != null && Math.abs(l.revenue - l.expenses - l.net_income) > Math.max(50000, l.revenue * 0.1)) bad.push("pendapatan bersih ≠ omzet − biaya");
+      if (l.household_expenses != null && l.household_income != null && l.household_expenses > l.household_income * 4 && l.household_income > 0) bad.push("pengeluaran RT > 4× pendapatan RT");
+      const prevRev = r.prev?.revenue;
+      if (prevRev && l.revenue != null && (l.revenue > prevRev * 5 || l.revenue < prevRev / 5)) bad.push("omzet berubah > 5× dari kunjungan sebelumnya");
+      if (bad.length) add(r, "invalid", `Check-in ${fmtDate(l.visit_date || l.created_at)}: ${bad.join("; ")}`, "Verifikasi angka dengan petugas");
+      if (!l.has_evidence && !l.is_sample) add(r, "evidence", `Check-in ${fmtDate(l.visit_date || l.created_at)} tanpa foto bukti`, "Lampirkan foto pada kunjungan berikutnya");
+    }
+  }
+  const total = rows.length;
+  const score = (rs) => {
+    if (!rs.length) return null;
+    const ids = new Set(rs.map((r) => r.b.id));
+    const bad = new Set(issues.filter((i) => ids.has(i.id) && i.type !== "evidence").map((i) => i.id));
+    return pct(rs.length - bad.size, rs.length);
+  };
+  const group = (key) => [...new Set(rows.map((r) => (key === "program" ? r.b.program : r.b.officer || "Belum ditugaskan")))].sort().map((name) => {
+    const rs = rows.filter((r) => (key === "program" ? r.b.program : r.b.officer || "Belum ditugaskan") === name);
+    const ids = new Set(rs.map((r) => r.b.id));
+    const counts = Object.fromEntries(Object.keys(TYPES).map((k) => [k, issues.filter((i) => ids.has(i.id) && i.type === k).length]));
+    return { name, total: rs.length, score: score(rs), counts, inactive: key === "officer" && name !== "Belum ditugaskan" && !activeOfficers.has(name) };
+  });
+  return { types: TYPES, summary: { total, clean: score(rows), affected: new Set(issues.map((i) => i.id)).size, byType: Object.fromEntries(Object.keys(TYPES).map((k) => [k, issues.filter((i) => i.type === k).length])) },
+    issues, byProgram: group("program"), byOfficer: group("officer") };
+}
+
+/** TUMBUH Intelligence: temuan berbasis aturan dan statistik sederhana, masing-masing dengan sumber, periode, jumlah, penjelasan, saran, dan tautan. */
+export async function intelligence({ program = "" } = {}) {
+  const ctx = await loadAll();
+  const now = Date.now();
+  const rows = ctx.people.filter(inProgram(program)).map((b) => derive(b, ctx, now)).filter(Boolean);
+  const active = rows.filter((r) => !r.graduated);
+  const out = [];
+  const add = (o) => out.push({ program: program || "Semua Program", ...o });
+  const fmt = (ms) => fmtDate(new Date(ms).toISOString());
+  const last60 = `${fmt(now - 60 * DAY)} – ${fmt(now)}`;
+
+  const declining = active.filter((r) => isDown(r.last) && r.since <= 60);
+  const twice = declining.filter((r) => isDown(r.prev));
+  if (declining.length) add({ key: "decline", tone: twice.length ? "danger" : "warning", count: declining.length,
+    title: `${declining.length} mustahik mengalami penurunan pendapatan pada monitoring terakhir`,
+    explanation: `${twice.length} di antaranya menurun dua periode berturut-turut. Dihitung dari jawaban "perubahan pendapatan" pada check-in terakhir dalam 60 hari.`,
+    source: "Check-in petugas lapangan", period: last60, action: "Prioritaskan kunjungan verifikasi dan tinjau kebutuhan dukungan usaha.",
+    link: { page: "warning", label: "Buka Early Warning" }, ids: declining.map((r) => r.b.id) });
+
+  const overdue = active.filter((r) => r.monitoring === "Terlambat");
+  if (overdue.length) {
+    const byOff = Object.entries(overdue.reduce((m, r) => { const k = r.b.officer || "Belum ditugaskan"; m[k] = (m[k] || 0) + 1; return m; }, {})).sort((a, b) => b[1] - a[1]);
+    add({ key: "overdue", tone: "warning", count: overdue.length, title: `${overdue.length} mustahik belum menyelesaikan check-in terjadwal`,
+      explanation: `Kunjungan terakhir lebih dari 45 hari lalu. Terbanyak pada ${byOff.slice(0, 2).map(([k, n]) => `${k} (${n})`).join(" dan ")}.`,
+      source: "Jadwal monitoring (interval 30 hari)", period: `per ${fmt(now)}`, action: "Atur ulang jadwal kunjungan atau alihkan sebagian beban petugas.",
+      link: { page: "monitoring", label: "Buka jadwal monitoring" }, ids: overdue.map((r) => r.b.id) });
+  }
+
+  const consistent = active.filter((r) => r.cks.length >= 3 && r.cks.slice(-3).every(isUp));
+  if (consistent.length) add({ key: "consistent", tone: "success", count: consistent.length,
+    title: `${consistent.length} mustahik menunjukkan perkembangan pendapatan positif yang konsisten`,
+    explanation: "Pendapatan dilaporkan meningkat pada tiga check-in terakhir secara berturut-turut.",
+    source: "Check-in petugas lapangan", period: "3 kunjungan terakhir", action: "Tinjau kesiapan graduasi dan dokumentasikan praktik baiknya.",
+    link: { page: "graduation", label: "Buka Graduation Status" }, ids: consistent.map((r) => r.b.id) });
+
+  const ready = active.filter((r) => ["Berkembang", "Menuju Mandiri"].includes(r.stage)).map((r) => ({ r, a: assess(r) })).filter((x) => x.a.met >= 4 && !x.a.missing);
+  if (ready.length) add({ key: "graduation", tone: "info", count: ready.length, title: `${ready.length} mustahik memenuhi ≥4 dari 5 kriteria kemandirian`,
+    explanation: "Asesmen 5 dimensi (pendapatan, keberlanjutan, ketahanan RT, tabungan & aset, partisipasi) dengan data lengkap. Keputusan tetap di tangan manajer.",
+    source: "Baseline, check-in, intervensi", period: `per ${fmt(now)}`, action: "Jadwalkan evaluasi kemandirian untuk kandidat teratas.",
+    link: { page: "graduation", label: "Evaluasi kandidat" }, ids: ready.map((x) => x.r.b.id) });
+
+  // Penyelesaian follow-up per kategori: periode ini vs sebelumnya (90 hari)
+  const ids = new Set(rows.map((r) => r.b.id));
+  const fus = ctx.followups.filter((f) => !program || ids.has(f.beneficiary_id) || f.program === program);
+  const win = (a, b) => fus.filter((f) => { const x = t(f.due); return x > now - a * DAY && x <= now - b * DAY; });
+  const rate = (list) => (list.length ? pct(list.filter((f) => f.status === "COMPLETED").length, list.length) : null);
+  const cats = [...new Set(fus.map((f) => f.category).filter(Boolean))];
+  for (const c of cats) {
+    const cur = win(90, 0).filter((f) => f.category === c), prev = win(180, 90).filter((f) => f.category === c);
+    const a = rate(cur), b = rate(prev);
+    if (a != null && b != null && cur.length >= 2 && Math.abs(a - b) >= 15) add({ key: "fu-" + c, tone: a > b ? "success" : "warning", count: cur.length,
+      title: `Penyelesaian tindak lanjut "${c}" ${a > b ? "naik" : "turun"} menjadi ${a}% (sebelumnya ${b}%)`,
+      explanation: `Perbandingan tugas bertenggat 90 hari terakhir (${cur.length} tugas) dengan 90 hari sebelumnya (${prev.length} tugas).`,
+      source: "Follow-up Management", period: `${fmt(now - 180 * DAY)} – ${fmt(now)}`, action: a > b ? "Pertahankan pola penugasan saat ini." : "Periksa hambatan penyelesaian tugas bersama petugas.",
+      link: { page: "followup", label: "Buka Follow-up" }, ids: [] });
+  }
+  const lateFu = fus.filter((f) => f.status !== "COMPLETED" && t(f.due) < now - DAY);
+  if (lateFu.length) add({ key: "fu-late", tone: "warning", count: lateFu.length, title: `${lateFu.length} tugas tindak lanjut melewati tenggat`,
+    explanation: `Tugas belum selesai dan tanggal tenggatnya sudah lewat. ${lateFu.filter((f) => f.status === "NEEDS REVIEW").length} di antaranya menunggu review manajer.`,
+    source: "Follow-up Management", period: `per ${fmt(now)}`, action: "Hubungi petugas terkait atau perbarui tenggat yang realistis.",
+    link: { page: "followup", label: "Buka Follow-up" }, ids: [] });
+
+  // Program dengan proporsi berisiko tertinggi
+  if (!program) {
+    const progs = [...new Set(active.map((r) => r.b.program))].map((p) => { const rs = active.filter((r) => r.b.program === p); return { p, n: rs.length, risk: pct(rs.filter((r) => r.risk === "Kritis" || r.risk === "Waspada").length, rs.length) }; })
+      .filter((x) => x.n >= 5).sort((a, b) => b.risk - a.risk);
+    const avg = pct(active.filter((r) => r.risk === "Kritis" || r.risk === "Waspada").length, active.length);
+    if (progs[0] && progs[0].risk >= avg + 10) add({ key: "program-risk", tone: "warning", count: Math.round((progs[0].risk * progs[0].n) / 100),
+      title: `${progs[0].p} memiliki proporsi mustahik berisiko tertinggi (${progs[0].risk}%)`,
+      explanation: `Rata-rata seluruh program ${avg}%. Berisiko = tingkat Kritis atau Waspada pada aturan early warning.`,
+      source: "Early Warning", period: `per ${fmt(now)}`, action: "Diskusikan dengan manajer program dan tinjau intervensi yang diberikan.",
+      link: { page: "insight", label: "Buka Program Insight" }, ids: [] });
+  }
+
+  const noBase = active.filter((r) => !r.baseline && r.since >= 14);
+  if (noBase.length) add({ key: "baseline", tone: "info", count: noBase.length, title: `${noBase.length} mustahik belum memiliki baseline`,
+    explanation: "Tanpa baseline, perkembangan tidak dapat dibandingkan dan asesmen graduasi tidak lengkap.",
+    source: "Data Quality Center", period: `per ${fmt(now)}`, action: "Lakukan asesmen baseline pada kunjungan berikutnya.",
+    link: { page: "quality", label: "Buka Kualitas Data" }, ids: noBase.map((r) => r.b.id) });
+
+  const rank = { danger: 0, warning: 1, info: 2, success: 3 };
+  return { generated: new Date(now).toISOString(), items: out.sort((a, b) => rank[a.tone] - rank[b.tone] || b.count - a.count).map((o) => ({ ...o, ids: o.ids.slice(0, 50) })) };
+}
+
+/** Skor indikator seluruh institusi (pratinjau di halaman Indicator Settings). */
+export async function indicatorOverview() {
+  const [ctx, indicators] = await Promise.all([loadAll(), db.prepare("SELECT * FROM indicators ORDER BY id").all()]);
+  const rows = ctx.people.map((b) => derive(b, ctx)).filter(Boolean);
+  return indicatorScores(rows, indicators);
+}

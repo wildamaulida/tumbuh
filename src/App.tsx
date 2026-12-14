@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, getToken, setToken, type SessionUser } from "./api";
 import { downloadExcel, downloadPdf, type ExportKind } from "./exporters";
 import Dashboard2, { ActivitiesPage } from "./pages/Dashboard";
@@ -12,32 +12,14 @@ import WarningsPage from "./pages/Warnings";
 import FollowupsPage from "./pages/Followups";
 import InsightPage from "./pages/Insight";
 import ReportsPage from "./pages/Reports";
+import QualityPage from "./pages/Quality";
+import NotificationsPage from "./pages/Notifications";
+import { AdminDashboard, ProgramsPage, ProgramDetailPage, IndicatorsPage, UsersPage, AuditPage, SettingsPage, loadPrefs, type Settings } from "./pages/Admin";
 import { NavContext, type Nav, type FollowupPreset, type BenFilters, DEFAULT_BEN_FILTERS, Toaster, Avatar } from "./core";
-import { Icon, Logo, type IconName, type Person, toPerson, programImages, todayIso, STATUSES, STATUS_COLORS, type Filters, DataContext, useData, useBeneficiaries, useApi, StatusBadge, LoadingCard, usePaged, Pager, NotificationBell, umkmImage, ternakImage } from "./core";
+import { Icon, Logo, type IconName, type Person, toPerson, todayIso, type Filters, DataContext, useData, useApi, StatusBadge, NotificationBell, umkmImage, ternakImage } from "./core";
 
 
 
-
-const navItems: { id: string; label: string; icon: IconName }[] = [
-  { id: "dashboard", label: "Dashboard", icon: "grid" },
-  { id: "beneficiaries", label: "Data Mustahik", icon: "users" },
-  { id: "monitoring", label: "Monitoring & Check-in", icon: "clipboard" },
-  { id: "graduation", label: "Graduation Status", icon: "award" },
-  { id: "warning", label: "Early Warning", icon: "alert" },
-  { id: "followup", label: "Follow-up", icon: "tasks" },
-  { id: "insight", label: "Program Insight", icon: "chart" },
-  { id: "reports", label: "Impact Reports", icon: "report" },
-];
-
-const adminNavItems: { id: string; label: string; icon: IconName }[] = [
-  { id: "admin-dashboard", label: "Dashboard", icon: "grid" },
-  { id: "programs", label: "Program Management", icon: "chart" },
-  { id: "beneficiaries", label: "Beneficiary Data", icon: "users" },
-  { id: "users", label: "User Management", icon: "person" },
-  { id: "indicators", label: "Indicator Settings", icon: "settings" },
-  { id: "reports", label: "Reports", icon: "report" },
-  { id: "audit", label: "Audit Log", icon: "shield" },
-];
 
 const pageMeta: Record<string, [string, string]> = {
   dashboard: ["Dashboard Monitoring", "Pantau perkembangan dan dampak program zakat produktif."],
@@ -55,62 +37,6 @@ const pageMeta: Record<string, [string, string]> = {
   audit: ["Audit Log", "Jejak transparan untuk aktivitas dan perubahan penting."],
   settings: ["Pengaturan", "Kelola profil, keamanan akun, dan preferensi tampilan Anda."],
 };
-
-const PREFS_KEY="tumbuh_prefs";
-function loadPrefs():Filters{ try{ const p=JSON.parse(localStorage.getItem(PREFS_KEY)||"null"); if(p&&typeof p.months==="number"&&typeof p.program==="string") return p; }catch{} return {program:"Semua Program",months:6}; }
-
-function SettingsPage({beneficiary=false}:{beneficiary?:boolean}={}){
-  const {user,setUser,programs,setFilters,logout}=useData();
-  const [name,setName]=useState(user?.name||"");
-  const [pw,setPw]=useState({current:"",next:"",confirm:""});
-  const [prefs,setPrefs]=useState<Filters>(loadPrefs());
-  const [msg,setMsg]=useState<Record<string,{ok:boolean;text:string}|undefined>>({});
-  const [busy,setBusy]=useState("");
-  const say=(k:string,ok:boolean,text:string)=>setMsg(m=>({...m,[k]:{ok,text}}));
-  const saveProfile=async(e:React.FormEvent)=>{e.preventDefault();setBusy("profile");try{const r=await api<{user:SessionUser}>("/api/auth/profile",{method:"PATCH",body:{name}});setUser?.(r.user);say("profile",true,"Profil berhasil disimpan.")}catch(err:any){say("profile",false,err.message)}finally{setBusy("")}};
-  const savePw=async(e:React.FormEvent)=>{e.preventDefault();if(pw.next!==pw.confirm)return say("pw",false,"Konfirmasi kata sandi tidak sama.");setBusy("pw");try{await api("/api/auth/password",{method:"POST",body:{current:pw.current,next:pw.next}});setPw({current:"",next:"",confirm:""});say("pw",true,"Kata sandi berhasil diganti. Gunakan kata sandi baru saat masuk berikutnya.")}catch(err:any){say("pw",false,err.message)}finally{setBusy("")}};
-  const savePrefs=(e:React.FormEvent)=>{e.preventDefault();localStorage.setItem(PREFS_KEY,JSON.stringify(prefs));setFilters(prefs);say("prefs",true,"Preferensi disimpan dan langsung diterapkan.")};
-  const Note=({k}:{k:string})=>msg[k]?<p className={"settings-note "+(msg[k]!.ok?"ok":"err")} role="status">{msg[k]!.text}</p>:null;
-  return <div className="settings-grid">
-    {!beneficiary&&<section className="card settings-card"><div className="section-heading"><div><h2>Profil</h2><p>Informasi akun yang tampil di sistem.</p></div></div>
-      <form onSubmit={saveProfile} className="settings-form">
-        <div className="settings-identity"><span className="avatar">{user?.initials}</span><div><b>{user?.name}</b><small>{user?.title}</small></div></div>
-        <label>Nama lengkap<input value={name} onChange={e=>setName(e.target.value)} required minLength={3}/></label>
-        <label>Email<input value={user?.email||""} disabled/></label>
-        <label>Peran<input value={user?.title||""} disabled/></label>
-        <Note k="profile"/>
-        <button className="primary-button" disabled={busy==="profile"||name.trim()===user?.name}>{busy==="profile"?"Menyimpan...":"Simpan profil"}</button>
-      </form></section>}
-    <section className="card settings-card"><div className="section-heading"><div><h2>Keamanan</h2><p>Ganti kata sandi akun Anda.</p></div></div>
-      <form onSubmit={savePw} className="settings-form">
-        <label>Kata sandi saat ini<input type="password" autoComplete="current-password" value={pw.current} onChange={e=>setPw({...pw,current:e.target.value})} required/></label>
-        <label>Kata sandi baru<input type="password" autoComplete="new-password" value={pw.next} onChange={e=>setPw({...pw,next:e.target.value})} required minLength={8}/><small>Minimal 8 karakter.</small></label>
-        <label>Ulangi kata sandi baru<input type="password" autoComplete="new-password" value={pw.confirm} onChange={e=>setPw({...pw,confirm:e.target.value})} required minLength={8}/></label>
-        <Note k="pw"/>
-        <button className="primary-button" disabled={busy==="pw"}>{busy==="pw"?"Menyimpan...":"Ganti kata sandi"}</button>
-      </form></section>
-    {!beneficiary&&<section className="card settings-card"><div className="section-heading"><div><h2>Preferensi Tampilan</h2><p>Filter bawaan saat membuka dashboard.</p></div></div>
-      <form onSubmit={savePrefs} className="settings-form">
-        <label>Periode bawaan<select value={prefs.months} onChange={e=>setPrefs({...prefs,months:Number(e.target.value)})}><option value={3}>3 bulan terakhir</option><option value={6}>6 bulan terakhir</option><option value={12}>12 bulan terakhir</option></select></label>
-        <label>Program bawaan<select value={prefs.program} onChange={e=>setPrefs({...prefs,program:e.target.value})}><option>Semua Program</option>{programs.map(p=><option key={p}>{p}</option>)}</select></label>
-        <Note k="prefs"/>
-        <button className="primary-button">Simpan preferensi</button>
-      </form></section>}
-    <section className="card settings-card"><div className="section-heading"><div><h2>Sesi</h2><p>Akhiri sesi di perangkat ini.</p></div></div>
-      <div className="settings-form"><p className="settings-help">Sesi masuk berlaku 12 jam. Keluar jika Anda memakai perangkat bersama.</p><button className="outline-button danger-outline" onClick={logout}><Icon name="logout" size={17}/> Keluar dari akun</button></div></section>
-  </div>;
-}
-
-
-function KpiCard({ icon, label, value, note, tone }: { icon: IconName; label: string; value: string; note: string; tone: string }) {
-  return (
-    <div className="kpi-card">
-      <div className={`kpi-icon ${tone}`}><Icon name={icon}/></div>
-      <div className="kpi-copy"><span>{label}</span><strong>{value}</strong><small>{note}</small></div>
-      <button className="icon-button" aria-label={`Lihat ${label}`}><Icon name="chevron" size={16}/></button>
-    </div>
-  );
-}
 
 function DemoLabel() {
   return null;
@@ -185,84 +111,6 @@ function LoginScreen({ onLogin }: { onLogin: (user: SessionUser) => void }) {
     </div>
   );
 }
-
-function AdminDashboard({ goTo }: { goTo: (id: string) => void }) {
-  const { stats: s, user } = useData();
-  if (!s) return <LoadingCard/>;
-  const inst=s.institution;
-  const colors=["#2E86EB","#10B981","#F59E0B","#7367F0","#0B2D5B"];
-  const attention=[inst.pendingIndicators>0,inst.inactiveUsers>0].filter(Boolean).length+1;
-  return <>
-    <div className="admin-welcome">
-      <div><span className="eyebrow">INSTITUTION OVERVIEW</span><h2>Selamat datang kembali, {user?.name?.split(" ")[0]}.</h2><p>Semua layanan berjalan normal. Ada {attention} hal yang perlu ditinjau.</p></div>
-      <button className="primary-button" onClick={() => goTo("programs")}><Icon name="plus" size={17}/> Buat Program Baru</button>
-    </div>
-    <div className="kpi-grid">
-      <KpiCard icon="chart" label="Total Programs" value={String(inst.programs)} note={`${inst.activePrograms} aktif · ${inst.programs-inst.activePrograms} selesai`} tone="blue"/>
-      <KpiCard icon="users" label="Total Mustahik" value={s.total.toLocaleString("id-ID")} note={`+${s.newThisMonth} bulan ini`} tone="cyan"/>
-      <KpiCard icon="person" label="Active Field Officers" value={String(inst.officers)} note={`Mendampingi ${s.total} mustahik`} tone="green"/>
-      <KpiCard icon="clipboard" label="Total Check-ins" value={inst.checkins.toLocaleString("id-ID")} note={`${s.monitoring.donePct}% selesai bulan ini`} tone="orange"/>
-    </div>
-    <div className="admin-grid">
-      <section className="card program-overview">
-        <div className="section-heading"><div><h2>Program Activity Overview</h2><p>Check-in tepat waktu per program</p></div><button className="ghost-button" onClick={() => goTo("programs")}>Kelola program <Icon name="chevron" size={15}/></button></div>
-        {s.programs.slice(0,5).map((p:any,i:number)=><div className="program-progress" key={p.name}><span className="program-logo" style={{background:colors[i%colors.length]}}>{p.name.split(" ").map((x:string)=>x[0]).join("")}</span><div><b>{p.name}</b><small>{p.count} mustahik</small></div><div className="progress"><span style={{width:`${p.checkinRate}%`,background:colors[i%colors.length]}}/></div><strong>{p.checkinRate}%</strong></div>)}
-      </section>
-      <section className="card system-health">
-        <div className="section-heading"><div><h2>System Health</h2><p>Kualitas data hari ini</p></div><span className="healthy"><i/> Semua normal</span></div>
-        <div className="health-ring" style={{background:`conic-gradient(#10B981 0 ${s.onTime}%,#e7eef7 ${s.onTime}%)`}}><div><strong>{s.onTime}%</strong><span>Check-in<br/>tepat waktu</span></div></div>
-        <div className="health-details"><span><i className="green"/> Consent aktif <b>{inst.consentPct}%</b></span><span><i className="blue"/> Akun aktif <b>{inst.verifiedPct}%</b></span><span><i className="orange"/> Indikator tervalidasi <b>{inst.validatedPct}%</b></span></div>
-      </section>
-      <section className="card activity-panel">
-        <div className="section-heading"><div><h2>Latest System Activity</h2><p>Aktivitas penting lintas program</p></div><button className="ghost-button" onClick={() => goTo("audit")}>Audit log <Icon name="chevron" size={15}/></button></div>
-        {inst.recentActivity.map((x:any,i:number)=><div className="activity-item" key={i}><span className="avatar small">{x.actor.split(" ").map((w:string)=>w[0]).slice(0,2).join("")}</span><p><b>{x.actor}</b> {x.action.toLowerCase()} · {x.target}<small>{x.when}</small></p><button onClick={()=>goTo("audit")} aria-label="Buka audit log">•••</button></div>)}
-      </section>
-      <section className="card attention-panel">
-        <div className="section-heading"><div><h2>Needs Attention</h2><p>Konfigurasi yang perlu ditinjau</p></div><span className="count-pill">{attention} item</span></div>
-        {inst.pendingIndicators>0&&<button onClick={() => goTo("indicators")}><span className="alert-symbol warning"><Icon name="settings"/></span><div><b>{inst.pendingIndicators} indikator menunggu validasi</b><small>Formula dan ambang belum diterbitkan</small></div><Icon name="chevron"/></button>}
-        {inst.inactiveUsers>0&&<button onClick={() => goTo("users")}><span className="alert-symbol critical"><Icon name="person"/></span><div><b>{inst.inactiveUsers} akun nonaktif</b><small>Tinjau apakah akses masih diperlukan</small></div><Icon name="chevron"/></button>}
-        <button onClick={() => goTo("audit")}><span className="alert-symbol warning"><Icon name="shield"/></span><div><b>Review akses kuartalan</b><small>Jadwal peninjauan hak akses</small></div><Icon name="chevron"/></button>
-      </section>
-    </div>
-  </>;
-}
-
-function AdminDataPage({ type, onAction }: { type: "programs" | "users" | "indicators" | "audit"; onAction: (label: string) => void }) {
-  const [query,setQuery]=useState("");
-  const [statusFilter,setStatusFilter]=useState("Semua Status");
-  const configs = {
-    programs: { title: "Daftar Program", desc: "6 program · 4 aktif", action: "Tambah Program", headers: ["Program", "Periode", "Mustahik", "Program Manager", "Status"], rows: [
-      ["UMKM Berdaya","Jan–Des 2026","324","Arif Nugroho","Aktif"],["Ternak Mandiri","Mar–Des 2026","216","Maya Pratiwi","Aktif"],["Warung Tumbuh","Jan–Sep 2026","198","Arif Nugroho","Aktif"],["Jahit Sejahtera","Feb–Nov 2026","165","Rahman Hakim","Aktif"],["Kebun Produktif","Jan–Des 2025","186","Maya Pratiwi","Selesai"],
-    ]},
-    users: { title: "Direktori Pengguna", desc: "48 pengguna dalam institusi", action: "Tambah User", headers: ["Pengguna", "Role", "Akses Program", "Aktivitas Terakhir", "Status"], rows: [
-      ["Arif Nugroho","Program Manager","3 program","Hari ini, 09:42","Aktif"],["Rina Amalia","Field Officer","2 program","Hari ini, 09:38","Aktif"],["Dedi Pratama","Field Officer","1 program","Kemarin, 16:20","Aktif"],["Maya Pratiwi","Program Manager","2 program","Kemarin, 14:12","Aktif"],["Fajar Nugraha","Field Officer","1 program","3 hari lalu","Nonaktif"],
-    ]},
-    indicators: { title: "Konfigurasi Indikator", desc: "Nilai tanpa validasi tidak digunakan untuk keputusan", action: "Tambah Indikator", headers: ["Kategori & Indikator", "Satuan", "Frekuensi", "Kelompok", "Status"], rows: [
-      ["Ekonomi · Pendapatan rumah tangga","Rupiah","Bulanan","Semua program","Aktif"],["Usaha · Status usaha produktif","Pilihan","Bulanan","UMKM","Aktif"],["Ketahanan · Kebutuhan dasar","Indeks","Triwulanan","Semua program","Menunggu Validasi"],["Syariah · Kriteria Muzaki","Aturan","Triwulanan","Semua program","Menunggu Validasi"],["Ekonomi · Had Kifayah","Konfigurasi","Tahunan","Semua program","Menunggu Validasi"],
-    ]},
-    audit: { title: "Aktivitas Sistem", desc: "Log tidak dapat diubah oleh pengguna biasa", action: "Export Log", headers: ["Pengguna", "Aktivitas", "Data Terdampak", "Waktu", "Status"], rows: [
-      ["Rina Amalia","Membuat check-in","MST-24018","Hari ini, 09:38","Berhasil"],["Arif Nugroho","Assign follow-up","MST-24031","Hari ini, 09:22","Berhasil"],["Nadia Putri","Mengubah indikator","Ketahanan dasar","Hari ini, 08:41","Review"],["System","Sinkronisasi data","18 catatan","Hari ini, 08:32","Berhasil"],["Dedi Pratama","Memperbarui intervensi","MST-24044","Kemarin, 16:20","Berhasil"],
-    ]},
-  }[type];
-  const [remote,remoteLoading]=useApi<{desc:string;rows:string[][]}|null>(`/api/admin/${type}`,null);
-  configs.rows=remote?remote.rows:[];
-  if(remote)configs.desc=remote.desc;else if(remoteLoading)configs.desc="Memuat data...";
-  const displayedRows=configs.rows.filter(row=>
-    row.join(" ").toLowerCase().includes(query.toLowerCase())&&
-    (statusFilter==="Semua Status"||row[row.length-1]===statusFilter)
-  );
-  const paged=usePaged(displayedRows,[query,statusFilter,type,displayedRows.length]);
-  return <>
-    {type === "indicators" && <div className="governance-banner"><Icon name="shield"/><div><b>Konfigurasi aman dan dapat ditelusuri</b><p>IKB, had kifayah, nisab, formula, bobot, dan ambang tidak akan digunakan sebelum divalidasi lembaga.</p></div><StatusBadge type="menunggu-validasi">Menunggu Validasi</StatusBadge></div>}
-    <div className="toolbar"><label className="search-box"><Icon name="search" size={18}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder={`Cari ${configs.title.toLowerCase()}...`}/></label><select className="filter-select" value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}><option>Semua Status</option>{[...new Set(configs.rows.map(row=>row[row.length-1]))].map(value=><option key={value}>{value}</option>)}</select><select className="filter-select"><option>Semua Periode</option><option>Januari–Juni 2026</option><option>Juli–Desember 2026</option></select><button className="primary-button"><Icon name={type==="audit"?"download":"plus"} size={17}/> {configs.action}</button></div>
-    <section className="card data-card admin-table">
-      <div className="section-heading"><div><h2>{configs.title}</h2><p>{configs.desc}</p></div><DemoLabel/></div>
-      <div className="table-wrap"><table><thead><tr>{configs.headers.map(h=><th key={h}>{h}</th>)}<th>Aksi</th></tr></thead><tbody>{paged.rows.map((row,i)=><tr key={i} onClick={()=>onAction(`Lihat ${type}: ${row[0]}`)}>{row.map((cell,j)=><td key={j}>{j===0?<div className="admin-primary-cell"><span>{cell.split(" ").map(x=>x[0]).slice(0,2).join("")}</span><b>{cell}</b></div>:j===row.length-1?<StatusBadge type={cell.toLowerCase().replace(" ","-")}>{cell}</StatusBadge>:cell}</td>)}<td><button className="table-view-button" onClick={event=>{event.stopPropagation();onAction(`Lihat ${type}: ${row[0]}`)}}><Icon name="eye" size={15}/> Lihat</button></td></tr>)}</tbody></table></div>
-      <Pager {...paged}/>
-    </section>
-  </>;
-}
-
 
 function DemoActionModal({ action, close }: { action: string; close: () => void }) {
   const [step,setStep]=useState(1);
@@ -355,19 +203,19 @@ const NAV_GROUPS: Record<"manager" | "admin", { label: string; items: NavItem[] 
     { label: "Beneficiary Management", items: [
       { id: "beneficiaries", label: "Data Mustahik", icon: "users" }, { id: "monitoring", label: "Monitoring & Check-in", icon: "clipboard" },
       { id: "graduation", label: "Graduation Status", icon: "award" }, { id: "warning", label: "Early Warning", icon: "alert" }, { id: "followup", label: "Follow-up Management", icon: "tasks" }] },
-    { label: "Program Management", items: [{ id: "programs", label: "Program Management", icon: "chart" }] },
-    { label: "Analytics & Reporting", items: [{ id: "insight", label: "Program Insight", icon: "trend" }, { id: "reports", label: "Impact Reports", icon: "report" }] },
-    { label: "System Management", items: [{ id: "settings", label: "Settings", icon: "settings" }] },
+    { label: "Program Management", items: [{ id: "programs", label: "Program Management", icon: "chart" }, { id: "indicators", label: "Indicator Settings", icon: "settings" }] },
+    { label: "Analytics & Reporting", items: [{ id: "insight", label: "Program Insight", icon: "trend" }, { id: "reports", label: "Impact Reports", icon: "report" }, { id: "quality", label: "Data Quality", icon: "shield" }] },
+    { label: "System Management", items: [{ id: "notifications", label: "Notifikasi", icon: "bell" }, { id: "settings", label: "Settings", icon: "settings" }] },
   ],
   admin: [
     { label: "Overview", items: [{ id: "admin-dashboard", label: "Dashboard", icon: "grid" }] },
     { label: "Beneficiary Management", items: [{ id: "beneficiaries", label: "Data Mustahik", icon: "users" }] },
     { label: "Program Management", items: [{ id: "programs", label: "Program Management", icon: "chart" }, { id: "indicators", label: "Indicator Settings", icon: "settings" }] },
-    { label: "Analytics & Reporting", items: [{ id: "insight", label: "Program Insight", icon: "trend" }, { id: "reports", label: "Impact Reports", icon: "report" }] },
-    { label: "System Management", items: [{ id: "users", label: "User Management", icon: "person" }, { id: "audit", label: "Audit Log", icon: "shield" }, { id: "settings", label: "Settings", icon: "settings" }] },
+    { label: "Analytics & Reporting", items: [{ id: "insight", label: "Program Insight", icon: "trend" }, { id: "reports", label: "Impact Reports", icon: "report" }, { id: "quality", label: "Data Quality", icon: "shield" }] },
+    { label: "System Management", items: [{ id: "users", label: "User Management", icon: "person" }, { id: "audit", label: "Audit Log", icon: "clipboard" }, { id: "settings", label: "Settings", icon: "settings" }] },
   ],
 };
-const PAGE_TITLES: Record<string, string> = { activities: "Semua Aktivitas", monitoring: "Monitoring & Check-in", beneficiaries: "Data Mustahik" };
+const PAGE_TITLES: Record<string, string> = { activities: "Semua Aktivitas", monitoring: "Monitoring & Check-in", beneficiaries: "Data Mustahik", notifications: "Notifikasi", "programs/new": "Program Management", indicators: "Indicator Settings" };
 const pageFromHash = () => decodeURIComponent(location.hash.replace(/^#\/?/, "")) || "";
 const BEN_KEY = "tumbuh_ben_filters";
 const loadBenFilters = (): BenFilters => { try { return { ...DEFAULT_BEN_FILTERS, ...JSON.parse(sessionStorage.getItem(BEN_KEY) || "{}") }; } catch { return { ...DEFAULT_BEN_FILTERS }; } };
@@ -425,7 +273,7 @@ export default function App() {
   const enter=(u:SessionUser)=>{
     setDemoAction(null); setUser(u); setRole(u.role); setAuthenticatedRaw(true);
     if (u.role === "field") setMobile(true);
-    else { const p=pageFromHash(); const allowed=u.role==="admin"?["admin-dashboard","programs","indicators","users","audit","beneficiaries","insight","reports","settings"]:["dashboard","beneficiaries","monitoring","graduation","warning","followup","programs","insight","reports","settings","activities"]; setPageRaw(p&&(allowed.includes(p)||p.startsWith("ben/"))?p:home(u.role)); }
+    else { const p=pageFromHash(); const allowed=u.role==="admin"?["admin-dashboard","programs","indicators","users","audit","beneficiaries","insight","reports","quality","notifications","settings"]:["dashboard","beneficiaries","monitoring","graduation","warning","followup","programs","indicators","insight","reports","quality","notifications","settings","activities"]; setPageRaw(p&&(allowed.includes(p)||p.startsWith("ben/")||p.startsWith("program/")||(u.role==="admin"&&p==="programs/new"))?p:home(u.role)); }
   };
   useEffect(()=>{
     if(!getToken()) return;
@@ -441,6 +289,8 @@ export default function App() {
     api(`/api/stats?program=${encodeURIComponent(filters.program)}&months=${filters.months}`).then(setStats).catch(()=>{});
   },[authenticated,user,version,filters]);
   const logout=()=>{setDemoAction(null);setAuthenticated(false)};
+  const [settings,setSettings]=useState<Settings|null>(null);
+  useEffect(()=>{ if(authenticated) api<Settings>("/api/settings").then(setSettings).catch(()=>{}); },[authenticated]);
   const [warnCount,setWarnCount]=useState(0);
   useEffect(()=>{
     if(!authenticated||role!=="manager") return;
@@ -467,55 +317,53 @@ export default function App() {
 
   const groups=NAV_GROUPS[role==="admin"?"admin":"manager"];
   const benId=page.startsWith("ben/")?page.slice(4):null;
-  const current=benId?"beneficiaries":page;
-  const label=benId?(people.find(p=>p.id===benId)?.name||benId):(groups.flatMap(g=>g.items).find(i=>i.id===page)?.label||PAGE_TITLES[page]||pageMeta[page]?.[0]||"Dashboard");
-  const legacy=["settings","admin-dashboard","programs","users","indicators","audit"].includes(page);
+  const progId=page.startsWith("program/")?page.slice(8):null;
+  const current=benId?"beneficiaries":progId||page==="programs/new"?"programs":page;
+  const label=benId?(people.find(p=>p.id===benId)?.name||benId):progId?"Detail Program":(groups.flatMap(g=>g.items).find(i=>i.id===page)?.label||PAGE_TITLES[page]||pageMeta[page]?.[0]||"Dashboard");
   const renderPage=()=>{
     if(benId) return <BeneficiaryDetail id={benId}/>;
     if(page==="dashboard") return <Dashboard2/>;
     if(page==="activities") return <ActivitiesPage/>;
     if(page==="beneficiaries") return <BeneficiaryList filters={benFilters} setFilters={setBenFilters}/>;
     if(page==="monitoring") return <Monitoring2/>;
-    if(page==="admin-dashboard") return <AdminDashboard goTo={setPage}/>;
-    if(["programs","users","indicators","audit"].includes(page)) return <AdminDataPage type={page as "programs" | "users" | "indicators" | "audit"} onAction={setDemoAction}/>;
+    if(progId) return <ProgramDetailPage id={progId}/>;
+    if(page==="admin-dashboard") return <AdminDashboard/>;
+    if(page==="programs"||page==="programs/new") return <ProgramsPage startNew={page==="programs/new"}/>;
+    if(page==="indicators") return <IndicatorsPage/>;
+    if(page==="users") return <UsersPage/>;
+    if(page==="audit") return <AuditPage/>;
+    if(page==="quality") return <QualityPage/>;
+    if(page==="notifications") return <NotificationsPage/>;
     if(page==="graduation") return <GraduationPage/>;
     if(page==="warning") return <WarningsPage/>;
     if(page==="followup") return <FollowupsPage/>;
-    if(page==="settings") return <SettingsPage/>;
+    if(page==="settings") return <SettingsPage settings={settings} onSettings={setSettings}/>;
     if(page==="reports") return <ReportsPage/>;
     return <InsightPage/>;
   };
-  const meta=pageMeta[page]||[label,""];
   return wrap(<>
     <div className={"t-shell"+(navOpen?" nav-open":"")}>
       <aside className="t-side" aria-label="Navigasi utama">
         <Logo/>
-        <div className="t-org"><span>LT</span><div><small>INSTITUSI</small><b>LAZ Tumbuh Bersama</b></div></div>
+        <div className="t-org"><span>{settings?.short||"LT"}</span><div><small>INSTITUSI</small><b>{settings?.institution||"LAZ Tumbuh Bersama"}</b></div></div>
         <nav className="t-nav">{groups.map(g=><div key={g.label}><div className="t-nav-label">{g.label}</div>{g.items.map(item=><button key={item.id} className={current===item.id?"active":""} aria-current={current===item.id?"page":undefined} onClick={()=>setPage(item.id)}><Icon name={item.icon} size={18}/><span>{item.label}</span>{item.id==="warning"&&warnCount>0&&<i title="Peringatan kritis belum ditangani">{warnCount}</i>}</button>)}</div>)}</nav>
         <div className="t-side-foot"><Avatar name={user?.name||"-"} size={34}/><div><b>{user?.name}</b><small>{user?.title}</small></div><button aria-label="Keluar" title="Keluar" onClick={logout}><Icon name="logout" size={17}/></button></div>
       </aside>
       <main className="t-main">
         <header className="t-top">
           <button className="t-icon-btn t-menu-toggle" aria-label="Buka menu" onClick={()=>setNavOpen(!navOpen)}><Icon name="tasks" size={18}/></button>
-          <nav className="t-crumbs" aria-label="Breadcrumb"><button onClick={()=>setPage(home(role))}>TUMBUH</button><Icon name="chevron" size={13}/>{benId&&<><button onClick={()=>setPage("beneficiaries")}>Data Mustahik</button><Icon name="chevron" size={13}/></>}<b>{label}</b></nav>
+          <nav className="t-crumbs" aria-label="Breadcrumb"><button onClick={()=>setPage(home(role))}>TUMBUH</button><Icon name="chevron" size={13}/>{benId&&<><button onClick={()=>setPage("beneficiaries")}>Data Mustahik</button><Icon name="chevron" size={13}/></>}{progId&&<><button onClick={()=>setPage("programs")}>Program Management</button><Icon name="chevron" size={13}/></>}<b>{label}</b></nav>
           <GlobalSearch onBen={(id)=>setPage("ben/"+id)} onGo={(p,program)=>{if(program)nav.listBen({program});else setPage(p);}}/>
           <div className="t-top-actions">
             <span className="t-chip-btn" title="Konteks program aktif" style={{cursor:"default"}}><Icon name="chart" size={15}/><span className="lbl">{filters.program}</span></span>
             {role==="manager"&&<button className="t-chip-btn" onClick={()=>setMobile(true)} title="Pratinjau aplikasi petugas lapangan"><Icon name="clipboard" size={15}/><span className="lbl">Field App</span></button>}
-            <NotificationBell onNavigate={(p)=>setPage(p)}/>
+            <NotificationBell onNavigate={(p)=>setPage(p)} onAll={()=>setPage("notifications")}/>
             <div className="t-profile"><button aria-label="Menu profil" aria-expanded={profileMenu} onClick={()=>setProfileMenu(!profileMenu)}><Avatar name={user?.name||"-"} size={32}/><div><b>{user?.name}</b><small>{user?.title}</small></div><Icon name="chevron" size={14}/></button>
               {profileMenu&&<div className="t-menu" role="menu"><div className="head"><b>{user?.name}</b><small>{user?.email}</small></div><button role="menuitem" onClick={()=>setPage(home(role))}><Icon name="grid" size={16}/> Dashboard</button><button role="menuitem" onClick={()=>setPage("settings")}><Icon name="settings" size={16}/> Pengaturan</button><button role="menuitem" className="danger" onClick={logout}><Icon name="logout" size={16}/> Keluar</button></div>}</div>
           </div>
         </header>
         <div className="t-content">
-          {legacy&&<div className="t-page-head"><div><h1>{meta[0]}</h1><p>{meta[1]}</p></div>{!["settings","users","audit","indicators"].includes(page)&&<div className="t-actions"><select className="t-select" aria-label="Program" value={filters.program} onChange={e=>setFilters({...filters,program:e.target.value})}><option>Semua Program</option>{programs.map(p=><option key={p}>{p}</option>)}</select><select className="t-select" aria-label="Periode" value={filters.months} onChange={e=>setFilters({...filters,months:Number(e.target.value)})}><option value={3}>3 bulan terakhir</option><option value={6}>6 bulan terakhir</option><option value={12}>12 bulan terakhir</option></select></div>}</div>}
-          {legacy?<div className="app-shell legacy-page" onClick={(event)=>{
-            const button=(event.target as HTMLElement).closest("button");
-            if(!button || button.closest(".notif-wrap,.settings-grid,.drawer-overlay,.modal-overlay,.warning-detail-backdrop,.report-toolbar")) return;
-            const lbl=button.textContent?.trim()||button.getAttribute("aria-label")||"Buka detail";
-            const handled=["Semua aktivitas","Lihat semua mustahik","Kelola program","Audit log","Buat Program Baru","Assign Follow-up","Export PDF","Excel","Keluar","Lihat semua program","Lihat detail","Menyiapkan","Detail","Assign","Tandai Ditinjau","Tutup"];
-            if(!handled.some(x=>lbl.includes(x))) setDemoAction(lbl);
-          }}>{renderPage()}</div>:renderPage()}
+          {renderPage()}
         </div>
       </main>
     </div>

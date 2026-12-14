@@ -1,10 +1,11 @@
 import express from "express";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
+import { randomInt } from "node:crypto";
 import { db, audit, ready } from "./db.js";
 import { computeStats, buildExport, toXlsx } from "./reports.js";
-import { dashboard, activities, loadAll, derive, listRow, beneficiaryDetail, schedule, completeness, graduation, warnings, insight, impactReport, ISSUE_TYPES, STAGES, LEGACY_STATUS } from "./intel.js";
-import { BUSINESS } from "./db.js";
+import { dashboard, activities, loadAll, derive, listRow, beneficiaryDetail, schedule, completeness, graduation, warnings, insight, impactReport, programsOverview, programDetail, dataQuality, intelligence, indicatorOverview, METRIC_KEYS, SCORING, ISSUE_TYPES, STAGES, LEGACY_STATUS } from "./intel.js";
+import { BUSINESS, DEFAULT_SETTINGS } from "./db.js";
 
 const JWT_SECRET = process.env.JWT_SECRET || "dev-only-secret-ganti-di-produksi";
 if ((process.env.NODE_ENV === "production" || process.env.VERCEL) && !process.env.JWT_SECRET) {
@@ -319,26 +320,44 @@ const toIso = (v) => !v ? null : v.length <= 10 ? v + "T00:00:00" : v.includes("
 
 async function buildNotifications(user) {
   const list = [];
-  const push = (n) => list.push({ ...n, time: toIso(n.time) });
+  const push = (n) => list.push({ cat: "Info", ...n, time: toIso(n.time) });
+  const day = today();
+  const exports = async () => { for (const l of await db.prepare("SELECT * FROM audit_log WHERE actor = ? AND action LIKE 'Ekspor%' ORDER BY id DESC LIMIT 5").all(user.name))
+    push({ key: "export:" + l.id, cat: "Laporan", kind: "success", title: `${l.action} selesai`, body: l.target, time: l.created_at, page: "reports" }); };
   if (user.role === "manager") {
-    for (const a of (await db.prepare("SELECT * FROM alerts WHERE reviewed = 0 ORDER BY detected DESC LIMIT 15").all()))
-      push({ key: "alert:" + a.id, kind: a.severity === "Kritis" ? "danger" : "warning", title: `Early warning ${a.severity.toLowerCase()}: ${a.name}`, body: `${a.reason} · ${a.program}`, time: a.detected, page: "warning" });
+    const [w, intel, sch] = await Promise.all([warnings({}), intelligence({}), schedule({})]);
+    for (const i of w.items.filter((x) => x.severity === "Kritis" && x.status === "Baru").slice(0, 10))
+      push({ key: `warn:${i.id}:${i.type}`, cat: "Peringatan", kind: "danger", title: `Peringatan kritis: ${i.name}`, body: `${i.text} · ${i.program}`, time: null, page: "warning" });
+    for (const it of intel.items.filter((x) => ["decline", "overdue", "graduation"].includes(x.key)))
+      push({ key: `intel:${it.key}:${day}`, cat: it.key === "graduation" ? "Graduasi" : "Monitoring", kind: it.key === "graduation" ? "info" : "warning",
+        title: it.key === "graduation" ? `${it.count} kandidat menunggu evaluasi graduasi` : it.title, body: it.action, time: day, page: it.link.page });
+    const soon = sch.upcoming.filter((u) => u.due <= new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10));
+    if (soon.length) push({ key: `upcoming:${day}`, cat: "Monitoring", kind: "info", title: `${soon.length} check-in jatuh tempo dalam 7 hari`, body: soon.slice(0, 3).map((u) => u.name).join(", ") + (soon.length > 3 ? `, +${soon.length - 3} lainnya` : ""), time: day, page: "monitoring" });
     for (const c of (await db.prepare("SELECT c.*, b.name FROM checkins c JOIN beneficiaries b ON b.id = c.beneficiary_id WHERE c.review_status = 'Menunggu Review' ORDER BY c.created_at DESC LIMIT 8").all()))
-      push({ key: "checkin:" + c.id, kind: "info", title: `Check-in baru menunggu review`, body: `${c.name} (${c.beneficiary_id}) oleh ${c.officer}`, time: c.created_at, page: "monitoring" });
+      push({ key: "checkin:" + c.id, cat: "Monitoring", kind: "info", title: `Check-in baru menunggu review`, body: `${c.name} (${c.beneficiary_id}) oleh ${c.officer}`, time: c.created_at, page: "monitoring" });
+    const limit = new Date(Date.now() + 2 * 864e5).toISOString().slice(0, 10);
+    for (const f of (await db.prepare("SELECT * FROM followups WHERE status IN ('PENDING','IN PROGRESS') AND due <= ? ORDER BY due LIMIT 10").all(limit)))
+      push({ key: `fu-due:${f.id}:${f.due}`, cat: "Tindak lanjut", kind: f.due < day ? "danger" : "warning", title: f.due < day ? "Tindak lanjut melewati tenggat" : "Tenggat tindak lanjut segera", body: `${f.title} · ${f.officer} · ${fmtDate(f.due)}`, time: f.due, page: "followup" });
+    for (const f of (await db.prepare("SELECT * FROM followups WHERE status = 'NEEDS REVIEW' ORDER BY due LIMIT 8").all()))
+      push({ key: "fu-review:" + f.id + ":" + (f.result || "").length, cat: "Tindak lanjut", kind: "info", title: "Hasil tindak lanjut menunggu review", body: `${f.title} · ${f.officer}`, time: f.due, page: "followup" });
     for (const f of (await db.prepare("SELECT * FROM followups WHERE status = 'COMPLETED' ORDER BY id DESC LIMIT 5").all()))
-      push({ key: "followup-done:" + f.id, kind: "success", title: "Follow-up selesai", body: `${f.title} · ${f.officer}`, time: f.due, page: "followup" });
+      push({ key: "followup-done:" + f.id, cat: "Tindak lanjut", kind: "success", title: "Follow-up selesai", body: `${f.title} · ${f.officer}`, time: f.completed_at || f.due, page: "followup" });
+    await exports();
   } else if (user.role === "admin") {
     for (const i of (await db.prepare("SELECT * FROM indicators WHERE status = 'Menunggu Validasi'").all()))
-      push({ key: "indicator:" + i.id, kind: "warning", title: "Indikator menunggu validasi", body: `${i.name} · ${i.group_name}`, time: null, page: "indicators" });
-    for (const u of (await db.prepare("SELECT * FROM users WHERE status != 'Aktif'").all()))
-      push({ key: "user-inactive:" + u.id, kind: "info", title: "Akun pengguna nonaktif", body: `${u.name} · ${u.title}`, time: u.last_active, page: "users" });
-    for (const l of (await db.prepare("SELECT * FROM audit_log WHERE action NOT LIKE 'Masuk%' AND action NOT LIKE 'Keluar%' ORDER BY id DESC LIMIT 10").all()))
-      push({ key: "audit:" + l.id, kind: l.status === "Berhasil" ? "info" : "danger", title: `${l.action}`, body: `${l.actor} · ${l.target}`, time: l.created_at, page: "audit" });
+      push({ key: "indicator:" + i.id, cat: "Sistem", kind: "warning", title: "Indikator menunggu validasi", body: `${i.name} · ${i.category}`, time: i.updated_at, page: "indicators" });
+    for (const u of (await db.prepare("SELECT u.*, (SELECT COUNT(*) FROM beneficiaries b WHERE b.officer = u.name) AS n FROM users u WHERE u.status != 'Aktif' AND u.role != 'beneficiary'").all()))
+      push({ key: `user-inactive:${u.id}:${u.n}`, cat: "Sistem", kind: u.n ? "danger" : "info", title: u.n ? `Petugas nonaktif masih memegang ${u.n} mustahik` : "Akun pengguna nonaktif", body: `${u.name} · ${u.title}`, time: u.last_active, page: "users" });
+    const dq = await dataQuality({});
+    if (dq.summary.affected) push({ key: `dq:${day}`, cat: "Sistem", kind: "warning", title: `${dq.summary.affected} mustahik memiliki masalah kualitas data`, body: `Skor data bersih ${dq.summary.clean}% · ${dq.summary.byType.officer} tanpa petugas aktif · ${dq.summary.byType.duplicate} kemungkinan ganda`, time: day, page: "quality" });
+    for (const l of (await db.prepare("SELECT * FROM audit_log WHERE action NOT LIKE 'Masuk%' AND action NOT LIKE 'Keluar%' AND action NOT LIKE 'Ekspor%' ORDER BY id DESC LIMIT 10").all()))
+      push({ key: "audit:" + l.id, cat: "Sistem", kind: l.status === "Berhasil" ? "info" : "danger", title: `${l.action}`, body: `${l.actor} · ${l.target}`, time: l.created_at, page: "audit" });
+    await exports();
   } else if (user.role === "field") {
     for (const f of (await db.prepare("SELECT * FROM followups WHERE officer = ? AND status != 'COMPLETED' ORDER BY due").all(user.name)))
-      push({ key: "task:" + f.id, kind: f.priority === "Tinggi" ? "danger" : "warning", title: "Tugas follow-up dari manajer", body: `${f.title} · tenggat ${fmtDate(f.due)}`, time: f.due, page: "tasks" });
+      push({ key: "task:" + f.id, cat: "Tindak lanjut", kind: f.priority === "Tinggi" ? "danger" : "warning", title: "Tugas follow-up dari manajer", body: `${f.title} · tenggat ${fmtDate(f.due)}`, time: f.due, page: "tasks" });
     for (const b of (await db.prepare("SELECT * FROM beneficiaries WHERE officer = ? AND (last_checkin IS NULL OR last_checkin < date('now','-30 day')) ORDER BY last_checkin LIMIT 10").all(user.name)))
-      push({ key: `due:${b.id}:${b.last_checkin || "none"}`, kind: "info", title: `Check-in jatuh tempo: ${b.name}`, body: `${b.id} · ${b.program} · terakhir ${b.last_checkin ? fmtDate(b.last_checkin) : "belum pernah"}`, time: b.last_checkin, page: "checkin" });
+      push({ key: `due:${b.id}:${b.last_checkin || "none"}`, cat: "Monitoring", kind: "info", title: `Check-in jatuh tempo: ${b.name}`, body: `${b.id} · ${b.program} · terakhir ${b.last_checkin ? fmtDate(b.last_checkin) : "belum pernah"}`, time: b.last_checkin, page: "checkin" });
   } else if (user.role === "beneficiary" && user.beneficiary_id) {
     for (const c of (await db.prepare("SELECT * FROM checkins WHERE beneficiary_id = ? ORDER BY created_at DESC LIMIT 6").all(user.beneficiary_id)))
       push({ key: "my-checkin:" + c.id, kind: "success", title: "Kunjungan pendamping tercatat", body: `Check-in oleh ${c.officer}${c.business_condition ? " · usaha " + c.business_condition.toLowerCase() : ""}`, time: c.created_at, page: "journey" });
@@ -423,39 +442,210 @@ app.patch("/api/followups/:id", auth, allow("manager", "field"), async (req, res
   res.json({ ok: true });
 });
 
-// ---------- admin ----------
-app.get("/api/admin/:type", auth, allow("admin", "manager"), async (req, res) => {
-  const t = req.params.type;
-  if (t === "programs") {
-    const rows = (await db.prepare(`SELECT p.*, (SELECT COUNT(*) FROM beneficiaries b WHERE b.program = p.name) AS n FROM programs p ORDER BY p.id`).all());
-    return res.json({ desc: `${rows.length} program · ${rows.filter((r) => r.status === "Aktif").length} aktif`, rows: rows.map((p) => [p.name, p.period, String(p.n), p.manager, p.status]) });
-  }
-  if (req.user.role !== "admin") return res.status(403).json({ error: "Khusus admin institusi." });
-  if (t === "users") {
-    const rows = (await db.prepare("SELECT * FROM users WHERE role != 'beneficiary' ORDER BY id").all());
-    return res.json({ desc: `${rows.length} pengguna dalam institusi`, rows: rows.map((u) => [u.name, u.title, u.program_access, u.last_active ? fmtWhen(u.last_active) : "-", u.status]) });
-  }
-  if (t === "indicators") {
-    const rows = (await db.prepare("SELECT * FROM indicators ORDER BY id").all());
-    return res.json({ desc: "Nilai tanpa validasi tidak digunakan untuk keputusan", rows: rows.map((i) => [`${i.category} · ${i.name}`, i.unit, i.frequency, i.group_name, i.status]) });
-  }
-  if (t === "audit") {
-    const rows = (await db.prepare("SELECT * FROM audit_log ORDER BY id DESC LIMIT 200").all());
-    return res.json({ desc: "Log tidak dapat diubah oleh pengguna biasa", rows: rows.map((a) => [a.actor, a.action, a.target, fmtWhen(a.created_at), a.status]) });
-  }
-  res.status(404).json({ error: "Data tidak dikenal." });
+
+// ---------- Fase 4: administrasi institusi ----------
+const MONTH3 = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+const periodLabel = (s, e) => { const a = new Date(s + "T00:00:00Z"), b = new Date(e + "T00:00:00Z");
+  return a.getUTCFullYear() === b.getUTCFullYear() ? `${MONTH3[a.getUTCMonth()]}–${MONTH3[b.getUTCMonth()]} ${b.getUTCFullYear()}` : `${MONTH3[a.getUTCMonth()]} ${a.getUTCFullYear()}–${MONTH3[b.getUTCMonth()]} ${b.getUTCFullYear()}`; };
+const isDate = (v) => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !isNaN(Date.parse(v));
+const IV_TYPES = ["Modal produktif", "Pelatihan", "Pendampingan"];
+const PROGRAM_STATUS = ["Draft", "Aktif", "Selesai"];
+
+async function programInput(body, current) {
+  const name = clean(body.name, 80);
+  if (!name || name.length < 3) return { error: "Nama program minimal 3 karakter." };
+  const dup = await db.prepare("SELECT id FROM programs WHERE lower(name) = lower(?)").get(name);
+  if (dup && (!current || dup.id !== current.id)) return { error: "Nama program sudah dipakai." };
+  if (!isDate(body.start) || !isDate(body.end)) return { error: "Tanggal mulai dan selesai wajib diisi." };
+  if (body.end < body.start) return { error: "Tanggal selesai harus setelah tanggal mulai." };
+  const budget = num(body.budget);
+  if (budget === null || Number.isNaN(budget)) return { error: "Alokasi anggaran harus berupa angka (Rp)." };
+  const manager = clean(body.manager, 120);
+  if (!(await db.prepare("SELECT 1 FROM users WHERE name = ? AND role = 'manager' AND status = 'Aktif'").get(manager))) return { error: "Pilih program manager yang aktif." };
+  const types = Array.isArray(body.interventionTypes) ? body.interventionTypes.filter((t) => IV_TYPES.includes(t)) : [];
+  if (!types.length) return { error: "Pilih minimal satu jenis intervensi." };
+  const status = PROGRAM_STATUS.includes(body.status) ? body.status : "Aktif";
+  return { v: { name, description: clean(body.description, 600) || null, objectives: clean(body.objectives, 600) || null, start: body.start, end: body.end,
+    budget, manager, types: types.join(", "), status, period: periodLabel(body.start, body.end) } };
+}
+
+app.get("/api/programs/manage", auth, allow("manager", "admin"), async (req, res) => res.json(await programsOverview()));
+app.get("/api/programs/:id/detail", auth, allow("manager", "admin"), async (req, res) => {
+  const d = await programDetail(req.params.id);
+  if (!d) return res.status(404).json({ error: "Program tidak ditemukan." });
+  res.json(d);
+});
+app.post("/api/programs", auth, allow("admin"), async (req, res) => {
+  const { v, error } = await programInput(req.body);
+  if (error) return res.status(400).json({ error });
+  const info = await db.prepare("INSERT INTO programs (name, period, manager, status, description, objectives, start_date, end_date, budget, intervention_types, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,datetime('now'))")
+    .run(v.name, v.period, v.manager, v.status, v.description, v.objectives, v.start, v.end, v.budget, v.types);
+  await audit(req.user.name, "Membuat program", v.name);
+  res.status(201).json({ id: Number(info.lastInsertRowid) });
+});
+app.patch("/api/programs/:id", auth, allow("admin"), async (req, res) => {
+  const p = await db.prepare("SELECT * FROM programs WHERE id = ?").get(req.params.id);
+  if (!p) return res.status(404).json({ error: "Program tidak ditemukan." });
+  const { v, error } = await programInput(req.body, p);
+  if (error) return res.status(400).json({ error });
+  const q = [db.prepare("UPDATE programs SET name=?, period=?, manager=?, status=?, description=?, objectives=?, start_date=?, end_date=?, budget=?, intervention_types=? WHERE id=?")
+    .bind(v.name, v.period, v.manager, v.status, v.description, v.objectives, v.start, v.end, v.budget, v.types, p.id)];
+  if (v.name !== p.name) for (const tbl of ["beneficiaries", "followups", "alerts"]) q.push(db.prepare(`UPDATE ${tbl} SET program = ? WHERE program = ?`).bind(v.name, p.name));
+  await db.batch(q);
+  const changed = [v.name !== p.name && `nama "${p.name}" → "${v.name}"`, v.status !== p.status && `status ${p.status} → ${v.status}`, v.budget !== p.budget && "anggaran", v.manager !== p.manager && "manager"].filter(Boolean);
+  await audit(req.user.name, "Memperbarui program", `${v.name}${changed.length ? " (" + changed.join(", ") + ")" : ""}`);
+  res.json({ ok: true });
 });
 
+const IND_STATUS = ["Draft", "Menunggu Validasi", "Aktif", "Nonaktif"];
+const IND_CATEGORIES = ["Ekonomi", "Ketahanan Rumah Tangga", "Pengembangan Usaha", "Syariah"];
+function indicatorInput(b) {
+  const name = clean(b.name, 120);
+  if (!name || name.length < 3) return { error: "Nama indikator minimal 3 karakter." };
+  if (!IND_CATEGORIES.includes(b.category)) return { error: "Pilih kategori indikator." };
+  const weight = Number(b.weight ?? 0);
+  if (!Number.isFinite(weight) || weight < 0 || weight > 100) return { error: "Bobot harus 0–100." };
+  const min = b.min === "" || b.min == null ? null : Number(b.min), max = b.max === "" || b.max == null ? null : Number(b.max);
+  if ((min != null && !Number.isFinite(min)) || (max != null && !Number.isFinite(max))) return { error: "Nilai minimum/maksimum harus angka." };
+  if (min != null && max != null && min > max) return { error: "Nilai minimum tidak boleh lebih besar dari maksimum." };
+  const scoring = SCORING.includes(b.scoring) ? b.scoring : "Belum ditentukan";
+  const metric = b.metric && METRIC_KEYS[b.metric] ? b.metric : null;
+  const status = IND_STATUS.includes(b.status) ? b.status : "Draft";
+  if (status === "Aktif" && weight > 0 && scoring === "Belum ditentukan") return { error: "Tentukan metode skor sebelum mengaktifkan indikator berbobot." };
+  if (scoring === "Dalam rentang" && min == null && max == null) return { error: "Metode 'Dalam rentang' butuh nilai minimum atau maksimum." };
+  return { v: { name, category: b.category, description: clean(b.description, 500) || null, dataType: clean(b.dataType, 40) || "Angka", unit: clean(b.unit, 40) || "-",
+    frequency: ["Bulanan", "Triwulanan", "Semesteran", "Tahunan"].includes(b.frequency) ? b.frequency : "Bulanan", scoring, weight, min, max, metric, status,
+    group: clean(b.group, 120) || "Semua program" } };
+}
+app.get("/api/indicators", auth, allow("manager", "admin"), async (req, res) => {
+  const [rows, scores] = await Promise.all([db.prepare("SELECT * FROM indicators ORDER BY id").all(), indicatorOverview()]);
+  res.json({ rows, scores, metrics: METRIC_KEYS, scoring: SCORING, categories: IND_CATEGORIES, statuses: IND_STATUS });
+});
 app.post("/api/indicators", auth, allow("admin"), async (req, res) => {
-  const name = clean(req.body.name, 150);
-  if (!name) return res.status(400).json({ error: "Nama indikator wajib diisi." });
-  const category = (clean(req.body.category, 100) || "Ekonomi").replace(/ rumah tangga| usaha| dasar/i, "");
-  (await db.prepare("INSERT INTO indicators (name,category,unit,frequency,description,status) VALUES (?,?,?,?,?,?)")
-    .run(name, category, clean(req.body.unit, 50) || "-", clean(req.body.frequency, 50) || "Bulanan", clean(req.body.description),
-      req.body.status === "Draft" ? "Draft" : "Menunggu Validasi"));
-  await audit(req.user.name, "Menambah indikator", name, "Review");
+  const { v, error } = indicatorInput(req.body);
+  if (error) return res.status(400).json({ error });
+  await db.prepare("INSERT INTO indicators (name,category,description,data_type,unit,frequency,scoring,weight,min_value,max_value,metric_key,status,group_name,updated_at,updated_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,datetime('now'),?)")
+    .run(v.name, v.category, v.description, v.dataType, v.unit, v.frequency, v.scoring, v.weight, v.min, v.max, v.metric, v.status, v.group, req.user.name);
+  await audit(req.user.name, "Menambah indikator", `${v.name} (${v.status})`);
   res.status(201).json({ ok: true });
 });
+app.patch("/api/indicators/:id", auth, allow("admin"), async (req, res) => {
+  const cur = await db.prepare("SELECT * FROM indicators WHERE id = ?").get(req.params.id);
+  if (!cur) return res.status(404).json({ error: "Indikator tidak ditemukan." });
+  const { v, error } = indicatorInput({ name: cur.name, category: cur.category, description: cur.description, dataType: cur.data_type, unit: cur.unit, frequency: cur.frequency,
+    scoring: cur.scoring, weight: cur.weight, min: cur.min_value, max: cur.max_value, metric: cur.metric_key, status: cur.status, group: cur.group_name, ...req.body });
+  if (error) return res.status(400).json({ error });
+  await db.prepare("UPDATE indicators SET name=?, category=?, description=?, data_type=?, unit=?, frequency=?, scoring=?, weight=?, min_value=?, max_value=?, metric_key=?, status=?, group_name=?, updated_at=datetime('now'), updated_by=? WHERE id=?")
+    .run(v.name, v.category, v.description, v.dataType, v.unit, v.frequency, v.scoring, v.weight, v.min, v.max, v.metric, v.status, v.group, req.user.name, cur.id);
+  const what = [cur.status !== v.status && `status ${cur.status} → ${v.status}`, cur.weight !== v.weight && `bobot ${cur.weight ?? 0} → ${v.weight}`, cur.scoring !== v.scoring && "metode skor"].filter(Boolean);
+  await audit(req.user.name, v.status === "Aktif" && cur.status !== "Aktif" ? "Memvalidasi indikator" : "Mengubah indikator", `${v.name}${what.length ? " (" + what.join(", ") + ")" : ""}`);
+  res.json({ ok: true });
+});
+
+app.get("/api/users", auth, allow("admin"), async (req, res) => {
+  const [users, load, tasks] = await Promise.all([
+    db.prepare("SELECT id, name, email, role, title, program_access, status, last_active FROM users WHERE role != 'beneficiary' ORDER BY id").all(),
+    db.prepare("SELECT officer, COUNT(*) n FROM beneficiaries WHERE officer IS NOT NULL GROUP BY officer").all(),
+    db.prepare("SELECT officer, COUNT(*) n FROM followups WHERE status != 'COMPLETED' GROUP BY officer").all(),
+  ]);
+  const lm = new Map(load.map((r) => [r.officer, r.n])), tm = new Map(tasks.map((r) => [r.officer, r.n]));
+  res.json(users.map((u) => ({ ...u, lastActive: u.last_active ? fmtWhen(u.last_active) : null, assigned: lm.get(u.name) || 0, openTasks: tm.get(u.name) || 0, self: u.id === req.user.id })));
+});
+const ROLE_TITLES = { manager: "Program Manager", admin: "Institution Admin", field: "Field Officer" };
+app.post("/api/users", auth, allow("admin"), async (req, res) => {
+  const name = clean(req.body.name, 120), email = (clean(req.body.email, 160) || "").toLowerCase();
+  if (!name || name.length < 3) return res.status(400).json({ error: "Nama minimal 3 karakter." });
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: "Format email tidak valid." });
+  if (!ROLE_TITLES[req.body.role]) return res.status(400).json({ error: "Pilih peran pengguna." });
+  if (typeof req.body.password !== "string" || req.body.password.length < 8) return res.status(400).json({ error: "Kata sandi awal minimal 8 karakter." });
+  if (await db.prepare("SELECT 1 FROM users WHERE lower(email) = ?").get(email)) return res.status(400).json({ error: "Email sudah terdaftar." });
+  if (await db.prepare("SELECT 1 FROM users WHERE name = ? AND role != 'beneficiary'").get(name)) return res.status(400).json({ error: "Nama pengguna sudah dipakai (dipakai sebagai nama petugas di data)." });
+  const info = await db.prepare("INSERT INTO users (name,email,role,title,password_hash,program_access,status) VALUES (?,?,?,?,?,?,'Aktif')")
+    .run(name, email, req.body.role, clean(req.body.title, 80) || ROLE_TITLES[req.body.role], bcrypt.hashSync(req.body.password, 10), clean(req.body.programAccess, 400) || "Semua program");
+  await audit(req.user.name, "Menambah pengguna", `${name} (${ROLE_TITLES[req.body.role]})`);
+  res.status(201).json({ id: Number(info.lastInsertRowid) });
+});
+app.patch("/api/users/:id", auth, allow("admin"), async (req, res) => {
+  const u = await db.prepare("SELECT * FROM users WHERE id = ? AND role != 'beneficiary'").get(req.params.id);
+  if (!u) return res.status(404).json({ error: "Pengguna tidak ditemukan." });
+  const self = u.id === req.user.id;
+  const role = ROLE_TITLES[req.body.role] ? req.body.role : u.role;
+  const status = ["Aktif", "Nonaktif"].includes(req.body.status) ? req.body.status : u.status;
+  if (self && (role !== u.role || status !== u.status)) return res.status(400).json({ error: "Anda tidak dapat mengubah peran atau menonaktifkan akun sendiri." });
+  if (u.role === "admin" && u.status === "Aktif" && (role !== "admin" || status !== "Aktif")) {
+    const admins = await db.prepare("SELECT COUNT(*) n FROM users WHERE role = 'admin' AND status = 'Aktif'").get();
+    if (admins.n <= 1) return res.status(400).json({ error: "Minimal harus ada satu admin aktif." });
+  }
+  const assigned = (await db.prepare("SELECT COUNT(*) n FROM beneficiaries WHERE officer = ?").get(u.name)).n;
+  const reassignTo = clean(req.body.reassignTo, 120);
+  if (reassignTo) {
+    if (reassignTo === u.name || !(await db.prepare("SELECT 1 FROM users WHERE name = ? AND role = 'field' AND status = 'Aktif'").get(reassignTo))) return res.status(400).json({ error: "Pilih petugas aktif lain sebagai pengganti." });
+  } else if (u.role === "field" && assigned > 0 && (status === "Nonaktif" || role !== "field") && u.status === "Aktif") {
+    return res.status(400).json({ error: `${u.name} masih mendampingi ${assigned} mustahik. Pilih petugas pengganti terlebih dahulu.` });
+  }
+  const q = [db.prepare("UPDATE users SET role = ?, title = ?, program_access = ?, status = ? WHERE id = ?")
+    .bind(role, clean(req.body.title, 80) || (role !== u.role ? ROLE_TITLES[role] : u.title), clean(req.body.programAccess, 400) || u.program_access, status, u.id)];
+  if (reassignTo) {
+    q.push(db.prepare("UPDATE beneficiaries SET officer = ? WHERE officer = ?").bind(reassignTo, u.name));
+    q.push(db.prepare("UPDATE followups SET officer = ? WHERE officer = ? AND status != 'COMPLETED'").bind(reassignTo, u.name));
+  }
+  await db.batch(q);
+  const what = [role !== u.role && `peran → ${ROLE_TITLES[role]}`, status !== u.status && `status → ${status}`, reassignTo && `${assigned} mustahik dialihkan ke ${reassignTo}`].filter(Boolean);
+  await audit(req.user.name, "Memperbarui pengguna", `${u.name}${what.length ? " (" + what.join(", ") + ")" : ""}`);
+  res.json({ ok: true, moved: reassignTo ? assigned : 0 });
+});
+app.post("/api/users/:id/reset-password", auth, allow("admin"), async (req, res) => {
+  const u = await db.prepare("SELECT * FROM users WHERE id = ? AND role != 'beneficiary'").get(req.params.id);
+  if (!u) return res.status(404).json({ error: "Pengguna tidak ditemukan." });
+  if (u.id === req.user.id) return res.status(400).json({ error: "Ganti kata sandi Anda sendiri melalui Pengaturan." });
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
+  const temp = Array.from({ length: 12 }, () => chars[randomInt(chars.length)]).join("");
+  await db.prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(bcrypt.hashSync(temp, 10), u.id);
+  await audit(req.user.name, "Mereset kata sandi", u.name);
+  res.json({ temporary: temp });
+});
+
+app.get("/api/audit", auth, allow("admin"), async (req, res) => {
+  const where = [], args = [];
+  const q = clean(req.query.q, 100);
+  if (q) { where.push("(actor LIKE ? OR action LIKE ? OR target LIKE ?)"); args.push(`%${q}%`, `%${q}%`, `%${q}%`); }
+  if (req.query.actor) { where.push("actor = ?"); args.push(clean(req.query.actor, 120)); }
+  if (req.query.action) { where.push("action = ?"); args.push(clean(req.query.action, 120)); }
+  if (req.query.status) { where.push("status = ?"); args.push(clean(req.query.status, 40)); }
+  if (isDate(req.query.from)) { where.push("created_at >= ?"); args.push(req.query.from); }
+  if (isDate(req.query.to)) { where.push("created_at < date(?, '+1 day')"); args.push(req.query.to); }
+  const w = where.length ? "WHERE " + where.join(" AND ") : "";
+  const page = Math.max(1, Number(req.query.page) || 1), size = 25;
+  const [total, rows, actors, actions] = await Promise.all([
+    db.prepare(`SELECT COUNT(*) n FROM audit_log ${w}`).get(...args),
+    db.prepare(`SELECT * FROM audit_log ${w} ORDER BY id DESC LIMIT ${size} OFFSET ${(page - 1) * size}`).all(...args),
+    db.prepare("SELECT DISTINCT actor FROM audit_log ORDER BY actor").all(),
+    db.prepare("SELECT action, COUNT(*) n FROM audit_log GROUP BY action ORDER BY n DESC").all(),
+  ]);
+  res.json({ total: total.n, page, pages: Math.max(1, Math.ceil(total.n / size)), rows: rows.map((r) => ({ ...r, when: fmtWhen(r.created_at), iso: r.created_at.replace(" ", "T") + "Z" })),
+    actors: actors.map((r) => r.actor), actions: actions.map((r) => r.action) });
+});
+
+async function getSettings() {
+  const row = await db.prepare("SELECT value FROM app_meta WHERE key = 'settings'").get();
+  try { return { ...DEFAULT_SETTINGS, ...(row ? JSON.parse(row.value) : {}) }; } catch { return { ...DEFAULT_SETTINGS }; }
+}
+app.get("/api/settings", auth, async (req, res) => res.json(await getSettings()));
+app.patch("/api/settings", auth, allow("admin"), async (req, res) => {
+  const cur = await getSettings();
+  const next = { ...cur };
+  for (const [k, max] of [["institution", 120], ["short", 4], ["address", 240], ["email", 160], ["phone", 40], ["reportFooter", 300]]) if (k in req.body) next[k] = clean(req.body[k], max) || "";
+  if (!next.institution || next.institution.length < 3) return res.status(400).json({ error: "Nama institusi minimal 3 karakter." });
+  next.short = (next.short || next.institution.split(/\s+/).map((w) => w[0]).join("")).slice(0, 4).toUpperCase();
+  if (next.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(next.email)) return res.status(400).json({ error: "Format email institusi tidak valid." });
+  await db.prepare("INSERT INTO app_meta (key, value) VALUES ('settings', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(JSON.stringify(next));
+  const changed = Object.keys(next).filter((k) => next[k] !== cur[k]);
+  await audit(req.user.name, "Mengubah pengaturan institusi", changed.join(", ") || "tanpa perubahan");
+  res.json(next);
+});
+
+app.get("/api/data-quality", auth, allow("manager", "admin"), async (req, res) => res.json(await dataQuality({ program: programParam(req) })));
+app.get("/api/intelligence", auth, allow("manager", "admin"), async (req, res) => res.json(await intelligence({ program: programParam(req) })));
 
 app.get("/api/stats", auth, allow("manager", "admin"), async (req, res) => {
   const program = clean(req.query.program, 120);

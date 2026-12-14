@@ -309,6 +309,7 @@ async function seedHistory() {
 await seedHistory();
 await db.exec("CREATE TABLE IF NOT EXISTS notification_reads (user_id INTEGER NOT NULL, key TEXT NOT NULL, read_at TEXT NOT NULL DEFAULT (datetime('now')), PRIMARY KEY (user_id, key))");
 await migrateV2();
+await migrateV3();
 }
 
 // ---- Migrasi v2: tahap pertumbuhan, angka monitoring, jejak perubahan tahap ----
@@ -444,6 +445,62 @@ async function migrateV2() {
     }
   }
   await db.batch(q.splice(0));
+}
+
+// ---------- V3 (Fase 4): program, indikator, intervensi, pengaturan ----------
+export const DEFAULT_SETTINGS = { institution: "LAZ Tumbuh Bersama", short: "LT", address: "Jl. Contoh No. 1, Bandung", email: "info@tumbuh.id", phone: "022-000000",
+  reportFooter: "Data agregat dan terdeidentifikasi kecuali dinyatakan lain. Keputusan status tetap melalui tinjauan manusia." };
+const SEED_INDICATORS = [
+  // [nama, kategori, deskripsi, tipe data, satuan, frekuensi, metode skor, bobot, min, maks, metric_key, status]
+  ["Omzet usaha", "Ekonomi", "Total penjualan usaha per bulan", "Angka", "Rupiah", "Bulanan", "Naik dari baseline", 20, 0, null, "revenue", "Aktif"],
+  ["Pendapatan bersih usaha", "Ekonomi", "Omzet dikurangi biaya usaha per bulan", "Angka", "Rupiah", "Bulanan", "Naik dari baseline", 25, null, null, "net_income", "Aktif"],
+  ["Aset produktif", "Ekonomi", "Nilai alat, stok, dan ternak yang dipakai untuk usaha", "Angka", "Rupiah", "Triwulanan", "Naik dari baseline", 10, 0, null, "assets", "Aktif"],
+  ["Tabungan", "Ekonomi", "Saldo tabungan rumah tangga", "Angka", "Rupiah", "Bulanan", "Naik dari baseline", 10, 0, null, "savings", "Aktif"],
+  ["Kewajiban keuangan", "Ketahanan Rumah Tangga", "Sisa utang/cicilan rumah tangga", "Angka", "Rupiah", "Bulanan", "Turun dari baseline", 5, 0, null, "debt", "Aktif"],
+  ["Pertumbuhan pelanggan", "Pengembangan Usaha", "Jumlah pelanggan aktif per bulan", "Angka", "Orang", "Bulanan", "Naik dari baseline", 0, 0, null, "customers", "Aktif"],
+  ["Kapasitas produksi", "Pengembangan Usaha", "Jumlah produk/jasa yang mampu dihasilkan", "Angka", "Unit", "Triwulanan", "Naik dari baseline", 0, 0, null, null, "Draft"],
+  ["Keterampilan manajemen usaha", "Pengembangan Usaha", "Pencatatan keuangan dan pemisahan uang usaha", "Skala 1–5", "Skor", "Triwulanan", "Dalam rentang", 0, 1, 5, null, "Menunggu Validasi"],
+  ["Partisipasi edukasi keuangan syariah", "Syariah", "Kehadiran kajian/pelatihan keuangan syariah", "Ya/Tidak", "Kehadiran", "Triwulanan", "Kategori target", 0, null, null, null, "Menunggu Validasi"],
+  ["Pemahaman transaksi syariah", "Syariah", "Pemahaman akad dan transaksi yang sesuai syariah", "Skala 1–5", "Skor", "Semesteran", "Dalam rentang", 0, 1, 5, null, "Draft"],
+];
+const SEED_PROGRAMS = {
+  "UMKM Berdaya": ["Penguatan usaha mikro perdagangan melalui modal produktif dan pendampingan pencatatan.", "Pendapatan bersih naik ≥30% dan 25% mustahik graduated dalam 12 bulan.", "2026-01-01", "2026-12-31", 180000000, "Modal produktif, Pendampingan, Pelatihan"],
+  "Ternak Mandiri": ["Pengembangan peternakan kambing skala rumah tangga.", "Aset ternak bertambah dan pendapatan stabil setiap bulan.", "2026-03-01", "2026-12-31", 150000000, "Modal produktif, Pendampingan"],
+  "Warung Tumbuh": ["Pendampingan warung makan dan kuliner rumahan.", "Usaha berjalan konsisten dan kebutuhan dasar terpenuhi.", "2026-01-01", "2026-09-30", 120000000, "Modal produktif, Pelatihan"],
+  "Jahit Sejahtera": ["Usaha jahit rumahan dan konveksi kecil untuk ibu rumah tangga.", "Pesanan rutin dan pendapatan bersih naik ≥30%.", "2026-02-01", "2026-11-30", 90000000, "Modal produktif, Pelatihan, Pendampingan"],
+  "Kebun Produktif": ["Kebun sayur pekarangan untuk ketahanan pangan dan pendapatan tambahan.", "Kebutuhan pangan terpenuhi dan hasil panen terjual rutin.", "2025-01-01", "2025-12-31", 80000000, "Modal produktif, Pendampingan"],
+};
+async function migrateV3() {
+  await addColumns("programs", [["description", "TEXT"], ["objectives", "TEXT"], ["start_date", "TEXT"], ["end_date", "TEXT"], ["budget", "INTEGER"], ["intervention_types", "TEXT"], ["created_at", "TEXT"]]);
+  await addColumns("indicators", [["data_type", "TEXT"], ["scoring", "TEXT"], ["weight", "REAL"], ["min_value", "REAL"], ["max_value", "REAL"], ["metric_key", "TEXT"], ["updated_at", "TEXT"], ["updated_by", "TEXT"]]);
+  await addColumns("interventions", [["value", "INTEGER"], ["expected_outcome", "TEXT"]]);
+  const claim = await db.prepare("INSERT OR IGNORE INTO app_meta (key, value) VALUES ('v3_backfill', datetime('now'))").run();
+  if (!claim.changes) return;
+  const q = [db.prepare("INSERT OR IGNORE INTO app_meta (key, value) VALUES ('settings', ?)").bind(JSON.stringify(DEFAULT_SETTINGS))];
+  for (const [name, [desc, obj, start, end, budget, types]] of Object.entries(SEED_PROGRAMS))
+    q.push(db.prepare("UPDATE programs SET description = COALESCE(description, ?), objectives = COALESCE(objectives, ?), start_date = COALESCE(start_date, ?), end_date = COALESCE(end_date, ?), budget = COALESCE(budget, ?), intervention_types = COALESCE(intervention_types, ?) WHERE name = ?")
+      .bind(desc, obj, start, end, budget, types, name));
+  q.push(db.prepare("UPDATE programs SET created_at = COALESCE(created_at, start_date, datetime('now'))").bind());
+  // Nilai bantuan contoh untuk intervensi lama (dipakai untuk serapan anggaran)
+  q.push(db.prepare(`UPDATE interventions SET value = CASE type WHEN 'Modal produktif' THEN 2000000 + (id * 7919 % 31) * 100000 WHEN 'Pelatihan' THEN 350000 + (id * 104729 % 7) * 50000 ELSE 150000 END,
+    expected_outcome = CASE type WHEN 'Modal produktif' THEN 'Omzet dan pendapatan bersih naik' WHEN 'Pelatihan' THEN 'Pencatatan usaha lebih rapi' ELSE 'Kendala usaha teratasi' END WHERE value IS NULL`).bind());
+  // Indikator lama dilengkapi, indikator baru ditambahkan bila namanya belum ada
+  const OLD = [
+    ["Pendapatan rumah tangga", "Ketahanan Rumah Tangga", "Pendapatan rumah tangga dari usaha dan sumber lain per bulan", "Angka", "Naik dari baseline", 5, 0, null, "household_income"],
+    ["Status usaha produktif", "Ekonomi", "Keberlanjutan usaha: aktif berkembang, aktif dengan kendala, atau berhenti", "Pilihan", "Kategori target", 10, null, null, "business_condition"],
+    ["Kebutuhan dasar", "Ketahanan Rumah Tangga", "Pemenuhan pangan, pendidikan, kesehatan, dan tempat tinggal", "Pilihan", "Kategori target", 15, null, null, "basic_needs"],
+    ["Kriteria Muzaki", "Syariah", "Aturan penetapan mustahik menjadi muzaki (wajib zakat)", "Konfigurasi", "Belum ditentukan", 0, null, null, null],
+    ["Had Kifayah", "Ketahanan Rumah Tangga", "Batas kecukupan kebutuhan rumah tangga sebagai acuan kelayakan", "Konfigurasi", "Belum ditentukan", 0, null, null, null],
+  ];
+  for (const [name, cat, desc, type, scoring, w, min, max, key] of OLD)
+    q.push(db.prepare("UPDATE indicators SET category = ?, description = COALESCE(description, ?), data_type = COALESCE(data_type, ?), scoring = COALESCE(scoring, ?), weight = COALESCE(weight, ?), min_value = COALESCE(min_value, ?), max_value = COALESCE(max_value, ?), metric_key = COALESCE(metric_key, ?), group_name = 'Semua program', updated_at = COALESCE(updated_at, datetime('now')), updated_by = COALESCE(updated_by, 'Sistem') WHERE name = ?")
+      .bind(cat, desc, type, scoring, w, min, max, key, name));
+  q.push(db.prepare("UPDATE indicators SET data_type = COALESCE(data_type, 'Konfigurasi'), scoring = COALESCE(scoring, 'Belum ditentukan'), weight = COALESCE(weight, 0) WHERE data_type IS NULL").bind());
+  await db.batch(q.splice(0));
+  const have = new Set((await db.prepare("SELECT name FROM indicators").all()).map((r) => r.name.toLowerCase()));
+  for (const i of SEED_INDICATORS) if (!have.has(i[0].toLowerCase()))
+    q.push(db.prepare("INSERT INTO indicators (name,category,description,data_type,unit,frequency,scoring,weight,min_value,max_value,metric_key,status,group_name,updated_at,updated_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'Semua program',datetime('now'),'Sistem')").bind(...i));
+  if (q.length) await db.batch(q.splice(0));
 }
 
 // Dipanggil sekali per proses (juga per cold start di Vercel)
