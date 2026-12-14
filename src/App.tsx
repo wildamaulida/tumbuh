@@ -7,7 +7,10 @@ import Monitoring2, { FollowupModal, BaselineModal } from "./pages/Monitoring";
 import CheckinWizard from "./pages/CheckinWizard";
 import FieldApp from "./pages/FieldApp";
 import BeneficiaryPortal from "./pages/Portal";
-import { NavContext, type Nav, type BenFilters, DEFAULT_BEN_FILTERS, Toaster, Avatar } from "./core";
+import GraduationPage from "./pages/Graduation";
+import WarningsPage from "./pages/Warnings";
+import FollowupsPage from "./pages/Followups";
+import { NavContext, type Nav, type FollowupPreset, type BenFilters, DEFAULT_BEN_FILTERS, Toaster, Avatar } from "./core";
 import { Icon, Logo, type IconName, type Person, toPerson, programImages, todayIso, STATUSES, STATUS_COLORS, type Filters, DataContext, useData, useBeneficiaries, useApi, StatusBadge, LoadingCard, usePaged, Pager, NotificationBell, umkmImage, ternakImage } from "./core";
 
 
@@ -181,105 +184,6 @@ function LoginScreen({ onLogin }: { onLogin: (user: SessionUser) => void }) {
   );
 }
 
-function Dashboard({ goTo }: { goTo: (id: string) => void }) {
-  const { stats: s } = useData();
-  const all = useBeneficiaries();
-  if (!s) return <LoadingCard/>;
-  const recent=[...all].sort((a,b)=>String(b.lastCheckinIso||"").localeCompare(String(a.lastCheckinIso||"")));
-  const share=(n:number)=>s.total?Math.round(n/s.total*100):0;
-  let acc=0;
-  const donut=STATUSES.map(st=>{const from=acc;acc+=share(s.byStatus[st]);return `${STATUS_COLORS[st]} ${from}% ${st==="Muzaki"?100:acc}%`}).join(",");
-  const vals=s.monthly.map((m:any)=>m.improvingPct);
-  const lo=Math.max(0,Math.min(...vals)-10), hi=Math.min(100,Math.max(...vals)+10);
-  const pts=s.monthly.map((m:any,i:number)=>[5+i*(490/Math.max(1,s.monthly.length-1)),178-((m.improvingPct-lo)/Math.max(1,hi-lo))*158]);
-  const line=pts.map((p:number[],i:number)=>`${i?"L":"M"}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(" ");
-  const stories=[...s.programs].filter((p:any)=>p.count>0).sort((a:any,b:any)=>b.count-a.count).slice(0,4);
-  const fmt=(n:number)=>n.toLocaleString("id-ID");
-  return (
-    <>
-      <section className="command-hero">
-        <div className="command-copy">
-          <span className="eyebrow">PROGRAM PULSE · {s.monthLabel}</span>
-          <h2>{s.improvingPct}% mustahik menunjukkan perkembangan positif.</h2>
-          <p>Fokus saat ini adalah menyelesaikan {s.monitoring.late} check-in terlambat dan meninjau {s.alerts.critical} alert prioritas tinggi.</p>
-          <div><button className="hero-primary" onClick={() => goTo("warning")}>Tinjau prioritas hari ini <span>→</span></button><button className="hero-link" onClick={() => goTo("reports")}>Buka laporan dampak</button></div>
-        </div>
-        <div className="journey-snapshot">
-          <div className="snapshot-head"><span>Perjalanan Program</span><b>{fmt(s.total)} Mustahik</b></div>
-          <div className="snapshot-track">
-            {STATUSES.map(st=><div key={st} style={{flex:`${Math.max(1,s.byStatus[st]||0)} 1 0`}} title={`${st}: ${s.byStatus[st]} mustahik (${share(s.byStatus[st])}%)`}><span>{s.byStatus[st]}</span><small>{st}</small></div>)}
-          </div>
-          <div className="snapshot-note"><Icon name="trend" size={16}/><span><b>{s.movedUpPct}%</b> mustahik naik status sejak awal program</span></div>
-        </div>
-      </section>
-      <section className="program-stories">
-        <div className="stories-heading"><div><span className="eyebrow">CERITA PROGRAM</span><h2>Aktivitas nyata dari lapangan</h2></div><button onClick={() => goTo("insight")}>Lihat semua program <Icon name="chevron" size={17}/></button></div>
-        <div className="stories-grid">
-          {stories.map((p:any,i:number)=><button className="story-card" key={p.name} onClick={() => goTo("beneficiaries")}><img src={programImages[p.name]||umkmImage} alt={`Dokumentasi program ${p.name}`}/><span className="story-overlay"/><div><span className="story-index">0{i+1}</span><StatusBadge type={p.status==="Aktif"?"aktif":"selesai"}>{p.status==="Aktif"?"Program Aktif":"Selesai"}</StatusBadge><h3>{p.name}</h3><p>{p.story?`${p.story.name} dan ${p.count-1} mustahik lain didampingi program ini.`:"Belum ada mustahik terdaftar."}</p><footer><span>{p.count} mustahik</span><b>{p.improving}% membaik</b></footer></div></button>)}
-        </div>
-      </section>
-      <div className="kpi-grid">
-        <KpiCard icon="users" label="Total Mustahik" value={fmt(s.total)} note={`+${s.newThisMonth} bulan ini`} tone="blue"/>
-        <KpiCard icon="trend" label="Mustahik Berkembang" value={fmt(s.byStatus.Berkembang)} note={`${share(s.byStatus.Berkembang)}% dari total`} tone="cyan"/>
-        <KpiCard icon="award" label="Mandiri & Muzaki" value={fmt(s.independent)} note={`${s.byStatus.Muzaki} sudah menjadi muzaki`} tone="green"/>
-        <KpiCard icon="alert" label="Perlu Tindak Lanjut" value={fmt(s.alerts.open)} note={`${s.alerts.critical} prioritas tinggi · ${s.alerts.followups} tugas aktif`} tone="orange"/>
-      </div>
-      <div className="dashboard-grid">
-        <section className="card distribution-card">
-          <div className="section-heading"><div><h2>Distribusi Status Graduasi</h2><p>{s.program} · {s.monthLabel.toLowerCase().replace(/^\w/,(c:string)=>c.toUpperCase())}</p></div><button className="ghost-button" onClick={()=>goTo("graduation")}>Lihat detail <Icon name="chevron" size={15}/></button></div>
-          <div className="distribution-content">
-            <div className="donut-wrap">
-              <div className="donut" style={{background:`conic-gradient(${donut})`}}><div><strong>{fmt(s.total)}</strong><span>Total Mustahik</span></div></div>
-            </div>
-            <div className="legend">
-              {STATUSES.map(st=><div key={st}><span className={`legend-color ${st.toLowerCase()}`}/><p><b>{st}</b><small>{s.byStatus[st]} mustahik</small></p><strong>{share(s.byStatus[st])}%</strong></div>)}
-            </div>
-          </div>
-          <div className="rule-note"><Icon name="shield" size={18}/><span>Status dihitung dengan aturan lembaga yang tervalidasi dan tetap memerlukan tinjauan manajer.</span></div>
-        </section>
-        <section className="card trend-card">
-          <div className="section-heading"><div><h2>Tren Perkembangan</h2><p>% check-in dengan pendapatan meningkat · {s.monthly.length} bulan terakhir</p></div></div>
-          <div className="chart-legend"><span className="positive">Membaik <b>{s.improvingPct}%</b></span><span className="neutral">Stagnan <b>{s.stagnantPct}%</b></span><span className="negative">Menurun <b>{s.decliningPct}%</b></span></div>
-          <div className="line-chart">
-            <div className="chart-lines"><i/><i/><i/><i/></div>
-            <svg viewBox="0 0 500 190" preserveAspectRatio="none">
-              <defs><linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#2E86EB" stopOpacity=".22"/><stop offset="1" stopColor="#2E86EB" stopOpacity="0"/></linearGradient></defs>
-              <path d={`${line} L495 188 L5 188Z`} fill="url(#area)"/>
-              <path d={line} fill="none" stroke="#2E86EB" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/>
-              {pts.map((p:number[],i:number)=><circle key={i} cx={p[0]} cy={p[1]} r="5" fill="white" stroke="#2E86EB" strokeWidth="3"><title>{`${s.monthly[i].label}: ${s.monthly[i].improvingPct}% (${s.monthly[i].checkins} check-in)`}</title></circle>)}
-            </svg>
-            <div className="chart-months">{s.monthly.map((m:any)=><span key={m.label} title={`${m.improvingPct}% dari ${m.checkins} check-in`}>{m.label} · {m.improvingPct}%</span>)}</div>
-          </div>
-        </section>
-        <section className="card monitoring-card">
-          <div className="section-heading"><div><h2>Aktivitas Monitoring</h2><p>Bulan berjalan</p></div><button className="ghost-button" onClick={() => goTo("monitoring")}>Semua aktivitas <Icon name="chevron" size={15}/></button></div>
-          <div className="completion">
-            <div className="completion-ring" style={{background:`conic-gradient(var(--blue) 0 ${s.monitoring.donePct}%,#e7eef7 ${s.monitoring.donePct}%)`}}><div><strong>{s.monitoring.donePct}%</strong><span>Selesai</span></div></div>
-            <div className="completion-copy"><strong>{s.monitoring.done} dari {s.monitoring.due} check-in selesai</strong><p>{s.monitoring.due-s.monitoring.done} check-in perlu diselesaikan sebelum akhir bulan.</p><div className="progress"><span style={{width:`${s.monitoring.donePct}%`}}/></div></div>
-          </div>
-          <div className="mini-stats">
-            <div><span className="mini-icon blue"><Icon name="check" size={16}/></span><p><b>{s.monitoring.done}</b><small>Selesai</small></p></div>
-            <div><span className="mini-icon orange"><Icon name="clock" size={16}/></span><p><b>{s.monitoring.scheduled}</b><small>Terjadwal</small></p></div>
-            <div><span className="mini-icon red"><Icon name="alert" size={16}/></span><p><b>{s.monitoring.late}</b><small>Terlambat</small></p></div>
-          </div>
-        </section>
-        <section className="card alerts-card">
-          <div className="section-heading"><div><h2>Early Warning Terbaru</h2><p>Memerlukan tinjauan Anda</p></div><button className="ghost-button" onClick={() => goTo("warning")}>Lihat semua <Icon name="chevron" size={15}/></button></div>
-          <div className="alert-list">
-            {s.alerts.latest.length===0&&<p style={{color:"#64748B",fontSize:13}}>Tidak ada alert terbuka.</p>}
-            {s.alerts.latest.map((a:any)=><button key={a.id} onClick={() => goTo("warning")}><span className={`alert-symbol ${a.severity==="Kritis"?"critical":"warning"}`}><Icon name={a.icon as IconName}/></span><div><b>{a.reason}</b><p>{a.name} · {a.program}</p></div><span><StatusBadge type={a.severity.toLowerCase()}>{a.severity}</StatusBadge><small>{a.when}</small></span></button>)}
-          </div>
-        </section>
-      </div>
-      <section className="card recent-card">
-        <div className="section-heading"><div><h2>Perkembangan Mustahik Terbaru</h2><p>Pembaruan dari petugas lapangan</p></div><button className="ghost-button" onClick={() => goTo("beneficiaries")}>Lihat semua mustahik <Icon name="chevron" size={15}/></button></div>
-        <BeneficiaryTable compact items={recent} onSelect={() => goTo("beneficiaries")}/>
-      </section>
-    </>
-  );
-}
-
-
 function AdminDashboard({ goTo }: { goTo: (id: string) => void }) {
   const { stats: s, user } = useData();
   if (!s) return <LoadingCard/>;
@@ -358,111 +262,6 @@ function AdminDataPage({ type, onAction }: { type: "programs" | "users" | "indic
 }
 
 
-function BeneficiaryTable({ compact = false, onSelect, items }: { compact?: boolean; onSelect: (b: Person) => void; items?: Person[] }) {
-  const all = useBeneficiaries();
-  const list = items ?? all;
-  const rows = compact ? list.slice(0, 4) : list;
-  return <div className="table-wrap"><table><thead><tr><th>Mustahik</th><th>Program</th><th>Status Graduasi</th><th>Tren</th><th>Check-in Terakhir</th><th></th></tr></thead><tbody>{rows.map((b)=><tr key={b.id} onClick={()=>onSelect(b)}><td><div className="person-cell photo"><img src={b.image} alt={`Foto ${b.name}`}/><p><b>{b.name}</b><small>{b.id}</small></p></div></td><td>{b.program}</td><td><StatusBadge>{b.status}</StatusBadge></td><td><StatusBadge>{b.trend}</StatusBadge></td><td>{b.checkin}</td><td><button className="row-action"><Icon name="chevron" size={16}/></button></td></tr>)}</tbody></table></div>
-}
-
-function Beneficiaries({ openProfile }: { openProfile: (b: Person) => void }) {
-  const [query,setQuery]=useState("");
-  const [program,setProgram]=useState("Semua Program");
-  const [status,setStatus]=useState("Semua Status");
-  const [trend,setTrend]=useState("Semua Tren");
-  const beneficiaries = useBeneficiaries();
-  const filtered=beneficiaries.filter(item=>
-    (item.name.toLowerCase().includes(query.toLowerCase())||item.id.toLowerCase().includes(query.toLowerCase()))&&
-    (program==="Semua Program"||item.program===program)&&
-    (status==="Semua Status"||item.status===status)&&
-    (trend==="Semua Tren"||item.trend===trend)
-  );
-  const paged=usePaged(filtered,[query,program,status,trend]);
-  return <>
-    <div className="toolbar">
-      <label className="search-box"><Icon name="search" size={18}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Cari nama atau ID mustahik..."/></label>
-      <select className="filter-select" value={program} onChange={e=>setProgram(e.target.value)}><option>Semua Program</option>{[...new Set(beneficiaries.map(x=>x.program))].map(x=><option key={x}>{x}</option>)}</select>
-      <select className="filter-select" value={status} onChange={e=>setStatus(e.target.value)}><option>Semua Status</option><option>Rentan</option><option>Berkembang</option><option>Mandiri</option><option>Muzaki</option></select>
-      <select className="filter-select" value={trend} onChange={e=>setTrend(e.target.value)}><option>Semua Tren</option><option>Membaik</option><option>Stagnan</option><option>Menurun</option></select>
-      <button className="primary-button"><Icon name="plus" size={17}/> Tambah Mustahik</button>
-    </div>
-    <section className="card data-card">
-      <div className="section-heading"><div><h2>Direktori Mustahik</h2><p>{beneficiaries.length} penerima manfaat terdaftar</p></div><DemoLabel/></div>
-      <BeneficiaryTable items={paged.rows} onSelect={openProfile}/>
-      <Pager {...paged}/>
-    </section>
-  </>;
-}
-
-function Monitoring({ onAction }: { onAction: (label: string) => void }) {
-  const { stats: s } = useData();
-  const beneficiaries = useBeneficiaries();
-  const today=todayIso();
-  const due=(b:Person)=>{const d=b.lastCheckinIso?new Date(b.lastCheckinIso+"T00:00:00"):new Date();d.setDate(d.getDate()+30);return d;};
-  const queue=[...beneficiaries].sort((a,b)=>String(a.lastCheckinIso||"").localeCompare(String(b.lastCheckinIso||""))).slice(0,6);
-  const MON=["JAN","FEB","MAR","APR","MEI","JUN","JUL","AGU","SEP","OKT","NOV","DES"];
-  return <div className="two-column">
-    <section className="card data-card wide">
-      <div className="section-heading"><div><h2>Jadwal Check-in</h2><p>Prioritas: check-in terakhir paling lama</p></div></div>
-      <div className="schedule-list">
-        {queue.map(b=>{const d=due(b);const late=d.toISOString().slice(0,10)<today;return <div className="schedule-item" key={b.id}><div className="date-tile"><b>{d.getDate()}</b><span>{MON[d.getMonth()]}</span></div><div className="schedule-person"><b>{b.name}</b><span>{b.program} · {b.id}</span></div><div className="officer"><span className="avatar small">{(b.officer||"-").split(" ").map(x=>x[0]).slice(0,2).join("")}</span><div><small>Petugas</small><b>{b.officer||"-"}</b></div></div><StatusBadge type={late?"terlambat":"terjadwal"}>{late?"Terlambat":"Terjadwal"}</StatusBadge><button className="outline-button" onClick={e=>{e.stopPropagation();onAction(`Check-in ${b.name}`)}}>Tinjau</button></div>})}
-      </div>
-    </section>
-    <aside className="side-stack">
-      <section className="card review-card"><span className="feature-icon"><Icon name="clipboard"/></span><h3>Antrean Review</h3><strong>{s?.pendingReviews??0}</strong><p>Check-in baru menunggu tinjauan manajer.</p><button className="primary-button full" onClick={e=>{e.stopPropagation();if(queue[0])onAction(`Check-in ${queue[0].name}`)}}>Mulai Review</button></section>
-      <section className="card"><h3>Kelengkapan Data</h3><div className="quality-row"><span>Baseline</span><b>{s?.baselinePct??0}%</b></div><div className="progress"><span style={{width:`${s?.baselinePct??0}%`}}/></div><div className="quality-row"><span>Consent aktif</span><b>{s?.consentPct??0}%</b></div><div className="progress green"><span style={{width:`${s?.consentPct??0}%`}}/></div><div className="quality-row"><span>Check-in terkini</span><b>{s?.onTime??0}%</b></div><div className="progress orange"><span style={{width:`${s?.onTime??0}%`}}/></div></section>
-    </aside>
-  </div>;
-}
-
-function Graduation({ onReview }: { onReview: (label: string) => void }) {
-  const { stats: gs } = useData();
-  const cnt=(k:string)=>String(gs?.byStatus?.[k]??"–");
-  const stages = [
-    ["Rentan",cnt("Rentan"),"Kondisi masih memerlukan bantuan atau pemantauan.","#F59E0B"],
-    ["Berkembang",cnt("Berkembang"),"Menunjukkan perkembangan, belum mencapai kemandirian.","#2E86EB"],
-    ["Mandiri",cnt("Mandiri"),"Memenuhi kriteria kemandirian yang telah divalidasi.","#10B981"],
-    ["Muzaki",cnt("Muzaki"),"Memenuhi kriteria tervalidasi sebagai pembayar zakat.","#0B2D5B"],
-  ];
-  return <>
-    <div className="governance-banner"><Icon name="shield"/><div><b>Mesin status berbasis aturan, bukan keputusan AI</b><p>Formula IKB, had kifayah, nisab, bobot, dan ambang masih mengikuti konfigurasi lembaga yang tervalidasi.</p></div><StatusBadge type="menunggu-validasi">Menunggu Validasi</StatusBadge></div>
-    <section className="card graduation-card">
-      <div className="section-heading"><div><h2>Peta Status Graduasi</h2><p>Progres status seluruh program aktif</p></div><select className="filter-select"><option>Semua Program</option><option>UMKM Berdaya</option><option>Ternak Mandiri</option><option>Jahit Sejahtera</option></select></div>
-      <div className="stage-track">{stages.map((s,i)=><div className="stage" key={s[0]}><div className="stage-top"><span style={{background:s[3]}}>{i+1}</span>{i<3&&<i/>}</div><h3>{s[0]}</h3><strong>{s[1]}</strong><small>Mustahik</small><p>{s[2]}</p></div>)}</div>
-    </section>
-    <section className="card data-card">
-      <div className="section-heading"><div><h2>Rekomendasi untuk Ditinjau</h2><p>Usulan perubahan status berdasarkan aturan aktif</p></div><span className="count-pill">8 menunggu review</span></div>
-      <BeneficiaryTable compact onSelect={(person)=>onReview(`Review rekomendasi ${person.name}`)}/>
-    </section>
-  </>;
-}
-
-function Warning({ assign }: { assign: (alert?: any) => void }) {
-  const [selected,setSelected]=useState<any>(null);
-  const { refresh } = useData();
-  const [severity,setSeverity]=useState("Semua Tingkat");
-  const [programFilter,setProgramFilter]=useState("Semua Program");
-  const [rawAlerts]=useApi<any[]>("/api/alerts",[]);
-  const alerts = rawAlerts.map(a=>({...a, icon: a.icon as IconName, image: programImages[a.program]||umkmImage}));
-  const visibleAlerts=alerts.filter(item=>(severity==="Semua Tingkat"||item.severity===severity)&&(programFilter==="Semua Program"||item.program===programFilter));
-  return <>
-    <div className="warning-summary"><div><span className="critical"><Icon name="alert"/></span><p><strong>{alerts.filter(a=>a.severity==="Kritis").length}</strong><small>Prioritas tinggi</small></p></div><div><span className="warning"><Icon name="clock"/></span><p><strong>24</strong><small>Perlu ditinjau</small></p></div><div><span className="info"><Icon name="tasks"/></span><p><strong>11</strong><small>Dalam tindak lanjut</small></p></div><div className="human-note"><Icon name="shield"/><span><b>Wajib Ditinjau Manusia</b><small>Sistem hanya memberi peringatan. Keputusan tetap dibuat oleh petugas berwenang.</small></span></div></div>
-    <section className="card data-card">
-      <div className="section-heading"><div><h2>Daftar Early Warning</h2><p>{alerts.length} alert terbuka · diurutkan berdasarkan prioritas</p></div><div className="inline-actions"><select className="filter-select" value={severity} onChange={e=>setSeverity(e.target.value)}><option>Semua Tingkat</option><option>Kritis</option><option>Sedang</option><option>Rendah</option></select><select className="filter-select" value={programFilter} onChange={e=>setProgramFilter(e.target.value)}><option>Semua Program</option>{[...new Set(alerts.map(x=>x.program))].map(x=><option key={x}>{x}</option>)}</select></div></div>
-      <div className="warning-list">{visibleAlerts.map(a=><div className="warning-row" key={a.id} onClick={()=>setSelected(a)}><span className={`alert-symbol ${a.severity==="Kritis"?"critical":"warning"}`}><Icon name={a.icon}/></span><div className="warning-main"><b>{a.reason}</b><p>{a.name} <span>·</span> {a.program}</p><small className="alert-trigger">{a.trigger}</small></div><div><small>Tanggal terdeteksi</small><b>{a.date}</b></div><div><small>Petugas</small><b>{a.officer}</b></div><StatusBadge type={a.severity.toLowerCase()}>{a.severity}</StatusBadge><div className="warning-actions"><button className="outline-button" onClick={event=>{event.stopPropagation();setSelected(a)}}><Icon name="eye" size={15}/> Detail</button><button className="primary-button" onClick={event=>{event.stopPropagation();assign(a)}}>Assign</button></div></div>)}</div>
-    </section>
-    {selected&&<div className="warning-detail-backdrop" onMouseDown={()=>setSelected(null)}><div className="warning-detail-modal" onMouseDown={e=>e.stopPropagation()}>
-      <header><img src={selected.image} alt={`Dokumentasi ${selected.program}`}/><span className="warning-photo-overlay"/><div><StatusBadge type={selected.severity.toLowerCase()}>{selected.severity}</StatusBadge><h2>{selected.reason}</h2><p>{selected.name} · {selected.program}</p></div><button onClick={()=>setSelected(null)}><Icon name="close"/></button></header>
-      <div className="warning-detail-body">
-        <div className="case-identity"><div><small>ID MUSTAHIK</small><b>{selected.beneficiary_id||"Belum terdaftar"}</b></div><div><small>TERDETEKSI</small><b>{selected.date}</b></div><div><small>PETUGAS</small><b>{selected.officer}</b></div><div><small>STATUS REVIEW</small><StatusBadge type="menunggu-validasi">Belum Ditinjau</StatusBadge></div></div>
-        <section className="warning-reason"><span><Icon name="alert"/></span><div><small>ALASAN PERINGATAN</small><h3>{selected.trigger}</h3><p>{selected.comparison}</p></div></section>
-        <div className="warning-evidence"><section><h3>Catatan Kondisi Lapangan</h3><p>{selected.note}</p><div className="officer-sign"><span className="avatar">RA</span><div><b>Catatan petugas</b><small>Check-in terakhir · 12 Jun 2026</small></div></div></section><section><h3>Rekomendasi untuk Manajer</h3><p>{selected.recommendation}</p><div className="human-review-note"><Icon name="shield"/><span>Peringatan ini bukan keputusan otomatis. Manajer harus memeriksa bukti dan menentukan tindakan.</span></div></section></div>
-      </div>
-      <footer><button className="outline-button" onClick={()=>setSelected(null)}>Tutup</button><button className="outline-button" onClick={async()=>{try{await api(`/api/alerts/${selected.id}/review`,{method:"PATCH"});setSelected(null);refresh();}catch(e:any){window.alert(e.message)}}}><Icon name="check" size={16}/> Tandai Ditinjau</button><button className="primary-button" onClick={()=>{setSelected(null);assign(selected)}}><Icon name="tasks" size={16}/> Assign Follow-up</button></footer>
-    </div></div>}
-  </>;
-}
-
 function Reports() {
   const { stats: s, filters, setFilters, programs } = useData();
   const [busy,setBusy]=useState<""|"pdf"|"excel">("");
@@ -482,18 +281,6 @@ function Reports() {
   </>;
 }
 
-function Followup({ onOpen }: { onOpen: (label: string) => void }) {
-  const [items,loading]=useApi<any[]>("/api/followups",[]);
-  const cols=["PENDING","IN PROGRESS","NEEDS REVIEW","COMPLETED"].map(name=>({name,list:items.filter(i=>i.status===name)}));
-  const initialsOf=(n:string)=>n.split(" ").map(x=>x[0]).slice(0,2).join("");
-  return <section className="card board-card">
-    <div className="section-heading"><div><h2>Papan Tindak Lanjut</h2><p>{loading?"Memuat tugas...":"Kelola kasus dari penugasan hingga selesai"}</p></div><button className="primary-button"><Icon name="plus" size={17}/> Buat Tugas</button></div>
-    <div className="kanban">
-      {cols.map(col=><div className="kanban-col" key={col.name}><h4>{col.name} <span>{col.list.length}</span></h4>{col.list.map(t=><div className="task-card" key={t.id}><div><StatusBadge type={t.priority.toLowerCase()}>{t.priority}</StatusBadge><button className="task-open" onClick={event=>{event.stopPropagation();onOpen(`Follow-up: ${t.title}`)}}><Icon name="eye" size={15}/> Buka Detail</button></div><h3>{t.title}</h3><p>{t.beneficiary_name} · {t.program}</p><footer><span className="avatar small" title={t.officer}>{initialsOf(t.officer)}</span><span><Icon name="calendar" size={14}/> {t.dueLabel}</span></footer></div>)}</div>)}
-    </div>
-  </section>;
-}
-
 function PlaceholderInsight() {
   const { stats: s } = useData();
   if (!s) return <LoadingCard/>;
@@ -502,158 +289,6 @@ function PlaceholderInsight() {
   const stuck=[...rows].sort((a:any,b:any)=>(b.stagnant+b.declining)-(a.stagnant+a.declining))[0];
   return <><section className="card vertical-insight"><div className="section-heading"><div><h2>Perbandingan Perkembangan Program</h2><p>Proporsi tren mustahik per program · data deskriptif</p></div></div><div className="vertical-chart"><div className="vertical-axis"><span>100%</span><span>75%</span><span>50%</span><span>25%</span><span>0%</span></div><div className="vertical-plots">{rows.map((r:any)=><div className="vertical-program" key={r.name} title={`${r.count} mustahik`}><div className="stacked-column"><i className="down" style={{height:`${r.declining}%`}}/><i className="flat" style={{height:`${r.stagnant}%`}}/><i className="good" style={{height:`${r.improving}%`}}/></div><strong>{r.improving}%</strong><b>{r.name}</b><small>{r.count} mustahik</small></div>)}</div></div><div className="chart-key"><span><i className="good"/>Membaik</span><span><i className="flat"/>Stagnan</span><span><i className="down"/>Menurun</span></div></section><div className="insight-bottom"><section className="card insight-callout horizontal"><span className="feature-icon"><Icon name="chart"/></span><div><h3>Insight periode ini</h3><p>{best?`${best.name} memiliki proporsi tren membaik tertinggi (${best.improving}%).`:"Belum ada data."}</p><small>Temuan ini merupakan asosiasi, bukan klaim sebab-akibat.</small></div></section><section className="card insight-callout horizontal"><span className="feature-icon green"><Icon name="trend"/></span><div><h3>Peluang tindak lanjut</h3><p>{stuck?`${stuck.name} memiliki proporsi stagnan/menurun tertinggi (${stuck.stagnant+stuck.declining}%) dan dapat diprioritaskan untuk review.`:"Belum ada data."}</p></div></section></div></>;
 }
-
-function ProfileDrawer({ person, close, onReview }: { person: Person; close: () => void; onReview: (label: string) => void }) {
-  const [tab,setTab]=useState("Perjalanan");
-  const [full,setFull]=useState(false);
-  const [detail,loading]=useApi<any>(`/api/beneficiaries/${person.id}`,null);
-  const tabs=full?["Informasi","Perjalanan","Baseline","Intervensi","Check-in"]:["Perjalanan","Baseline","Intervensi","Check-in"];
-  const checkins:any[]=detail?.checkins||[];
-  const interventions:any[]=detail?.interventions||[];
-  const baseline=detail?.baseline;
-  const latest=checkins[0];
-  const officer=person.officer||"-";
-  const change=(v?:string)=>!v?"stagnan":v.startsWith("Meningkat")||v.includes("berkembang")||v==="Terpenuhi"?"membaik":v.startsWith("Menurun")||v.includes("kendala")?"menurun":"stagnan";
-  const label=(c:string)=>c==="membaik"?"Membaik":c==="menurun"?"Menurun":"Stabil";
-  const timeline=[
-    ...checkins.slice(0,3).map(c=>({date:c.date,sort:c.created_at,title:"Check-in berkala",text:`Pendapatan ${String(c.income_change||"-").toLowerCase()} · ${c.business_condition||""}`,icon:"check",go:"Check-in"})),
-    ...interventions.map(i=>({date:i.date,sort:i.created_at,title:`Intervensi: ${i.type}`,text:i.description||"",icon:"trend",go:"Intervensi"})),
-    ...(baseline?[{date:baseline.date,sort:baseline.created_at,title:"Baseline tersimpan",text:`${baseline.business||"Usaha"} · kebutuhan dasar ${String(baseline.basic_needs||"-").toLowerCase()}.`,icon:"clipboard",go:"Baseline"}]:[]),
-    {date:person.registered||"-",sort:"0",title:"Terdaftar dalam program",text:`Mulai mengikuti program ${person.program}.`,icon:"users",go:"Informasi"},
-  ].sort((a,b)=>String(b.sort).localeCompare(String(a.sort)));
-  const open=(t:string)=>{if(t==="Informasi")setFull(true);setTab(t)};
-  const empty=(text:string)=><p style={{padding:"18px 0",color:"#64748B",fontSize:14}}>{loading?"Memuat...":text}</p>;
-  const phone=detail?.phone?`${detail.phone.slice(0,2)}•• •••• ${detail.phone.slice(-4)}`:"-";
-  return <div className="drawer-overlay" onMouseDown={close}><aside className={`profile-drawer ${full?"full-profile":""}`} onMouseDown={e=>e.stopPropagation()}>
-    <header><div className="person-cell large photo"><img src={person.image} alt={`Foto ${person.name}`}/><p><b>{person.name}</b><small>{person.id} · {person.program}</small></p></div><div className="profile-header-actions">{full&&<button className="outline-button" onClick={()=>setFull(false)}>Tampilan Ringkas</button>}<button className="icon-button" onClick={close}><Icon name="close"/></button></div></header>
-    <div className="privacy-strip"><Icon name="shield" size={19}/> Data pribadi ditampilkan sesuai hak akses Anda dan seluruh akses dicatat.</div>
-    <div className="profile-status"><div><small>Status saat ini</small><StatusBadge>{person.status}</StatusBadge></div><div><small>Tren perkembangan</small><StatusBadge>{person.trend}</StatusBadge></div><div><small>Petugas Pendamping</small><b>{officer}</b></div><div><small>Consent</small><StatusBadge type="aktif">{person.consentDate?"Aktif":"Belum"}</StatusBadge></div></div>
-    <nav className="drawer-tabs">{tabs.map(t=><button className={tab===t?"active":""} onClick={()=>setTab(t)} key={t}>{t}</button>)}</nav>
-    <div className="profile-scroll">
-      {tab==="Informasi"&&<div className="complete-info">
-        <section className="profile-photo-card"><img src={person.image} alt={`Dokumentasi ${person.program}`}/><div><span>PROFIL MUSTAHIK</span><h2>{person.name}</h2><p>{person.program} · Terdaftar sejak {person.registered||"-"}</p></div></section>
-        <div className="info-grid">{[["ID Mustahik",person.id],["Nomor Telepon",phone],["Wilayah",detail?.address||"-"],["Jumlah Keluarga",detail?.familySize?`${detail.familySize} orang`:"-"],["Pendamping",officer],["Consent",person.consentDate?`Aktif · ${person.consentDate}`:"Belum"]].map(x=><div key={x[0]}><small>{x[0]}</small><b>{x[1]}</b></div>)}</div>
-        <div className="profile-section"><h3><Icon name="shield" size={18}/> Batas Akses Data</h3><p>Alamat lengkap dan nomor kontak disamarkan. Data sensitif hanya dapat dibuka oleh petugas yang ditugaskan pada program ini.</p></div>
-      </div>}
-      {tab==="Perjalanan"&&<div className="timeline profile-section-content">
-        <div className="content-heading"><div><span>HISTORI PROGRAM</span><h3>Perjalanan Mustahik</h3></div><button className="outline-button" onClick={()=>onReview(`Export perjalanan ${person.name}`)}><Icon name="download" size={16}/> Export</button></div>
-        {timeline.map((x,i)=><div className="timeline-item" key={i}><span><Icon name={x.icon as IconName} size={18}/></span><div><small>{x.date}</small><b>{x.title}</b><p>{x.text}</p></div><button aria-label={`Buka ${x.title}`} onClick={()=>open(x.go)}><Icon name="chevron" size={17}/></button></div>)}
-      </div>}
-      {tab==="Baseline"&&<div className="baseline-detail profile-section-content">
-        <div className="content-heading"><div><span>ASESMEN AWAL</span><h3>{baseline?`Baseline ${baseline.date}`:"Baseline"}</h3><p>Potret kondisi sebelum intervensi. Data ini tidak tertimpa check-in.</p></div>{baseline&&<StatusBadge type="aktif">Terverifikasi</StatusBadge>}</div>
-        {!baseline?empty("Belum ada baseline tercatat untuk mustahik ini."):<>
-        <div className="baseline-summary">{[["Usaha",baseline.business||"-","chart"],["Lama Usaha",baseline.business_age||"-","clock"],["Tanggungan",baseline.dependents?`${baseline.dependents} orang`:"-","users"],["Kebutuhan Dasar",baseline.basic_needs||"-","shield"]].map(x=><div key={x[0]}><span><Icon name={x[2] as IconName}/></span><small>{x[0]}</small><b>{x[1]}</b></div>)}</div>
-        <div className="officer-observation"><Icon name="clipboard"/><div><b>Catatan asesmen awal</b><p>{baseline.note||"-"}</p><small>{baseline.officer} · Field Officer</small></div></div></>}
-      </div>}
-      {tab==="Intervensi"&&<div className="intervention-detail profile-section-content">
-        <div className="content-heading"><div><span>RIWAYAT DUKUNGAN</span><h3>Intervensi Program</h3><p>Setiap bantuan tersimpan sebagai entri histori terpisah.</p></div><button className="primary-button" onClick={()=>onReview("Catat Intervensi")}><Icon name="plus" size={16}/> Catat Intervensi</button></div>
-        {interventions.length===0&&empty("Belum ada intervensi tercatat.")}
-        {interventions.map((iv,i)=>i===0?<article className="intervention-entry featured" key={iv.id}><img src={person.image} alt={`Dokumentasi intervensi ${person.program}`}/><div><div><StatusBadge type="aktif">{iv.type}</StatusBadge><span>{iv.date}</span></div><h4>{iv.type}</h4><p>{iv.description||"-"}</p><footer><span><Icon name="person" size={15}/> {iv.officer}</span></footer></div></article>
-          :<article className="intervention-entry compact" key={iv.id}><span><Icon name="users"/></span><div><small>{iv.date}</small><h4>{iv.type}</h4><p>{iv.description||"-"}</p></div></article>)}
-      </div>}
-      {tab==="Check-in"&&<div className="checkin-detail profile-section-content">
-        <div className="content-heading"><div><span>MONITORING BERKALA</span><h3>Check-in Terakhir</h3><p>{latest?`Diperbarui ${latest.date} oleh ${latest.officer} · total ${checkins.length} check-in.`:"Belum ada check-in."}</p></div><StatusBadge>{person.trend}</StatusBadge></div>
-        {latest?<><div className="checkin-comparison"><header><span>Indikator</span><span>Baseline</span><span>Saat Ini</span><span>Perubahan</span></header>{[["Kondisi usaha","Aktif",latest.business_condition],["Pendapatan","Titik awal",latest.income_change],["Kebutuhan dasar",baseline?.basic_needs||"-",latest.basic_needs]].map(x=>{const c=change(x[2]);return <div key={x[0]}><b>{x[0]}</b><span>{x[1]}</span><span>{x[2]||"-"}</span><StatusBadge type={c}>{label(c)}</StatusBadge></div>})}</div>
-        <div className="officer-observation"><Icon name="clipboard"/><div><b>Observasi petugas</b><p>{latest.note||"-"}</p><small>{latest.officer} · {latest.date}</small></div></div></>:empty("Belum ada check-in untuk mustahik ini.")}
-      </div>}
-    </div>
-    <footer><button className="outline-button" onClick={()=>{setFull(true);setTab("Informasi")}}><Icon name="eye" size={17}/> {full?"Profil Lengkap Terbuka":"Lihat Profil Lengkap"}</button><button className="primary-button" onClick={()=>onReview(`Check-in ${person.name}`)}><Icon name="clipboard" size={17}/> Review Check-in</button></footer>
-  </aside></div>;
-}
-
-function AssignModal({ alert, close }: { alert: any; close: () => void }) {
-  const { refresh } = useData();
-  const [officers]=useApi<string[]>("/api/officers",[]);
-  const [saved,setSaved]=useState(false);
-  const [officer,setOfficer]=useState("");
-  const [due,setDue]=useState(new Date(Date.now()+3*864e5).toISOString().slice(0,10));
-  const [instruction,setInstruction]=useState<string>(alert?.recommendation||"Lakukan kunjungan lapangan untuk memverifikasi perubahan kondisi ekonomi dan hambatan usaha.");
-  const [error,setError]=useState("");
-  const [busy,setBusy]=useState(false);
-  const chosen=officer||(alert?.officer&&officers.includes(alert.officer)?alert.officer:officers[0])||"";
-  const submit=async()=>{setBusy(true);setError("");try{await api("/api/followups",{method:"POST",body:{alertId:alert?.id,officer:chosen,due,instruction,title:alert?undefined:"Tindak lanjut mustahik"}});setSaved(true);refresh();}catch(e:any){setError(e.message)}finally{setBusy(false)}};
-  const severity=alert?.severity||"Sedang";
-  return <div className="modal-overlay"><div className="modal">
-    {!saved ? <><header><div><h2>Assign Follow-up</h2><p>Tetapkan petugas untuk meninjau kondisi mustahik.</p></div><button className="icon-button" onClick={close}><Icon name="close"/></button></header>
-    <div className="case-summary"><span className={`alert-symbol ${severity==="Kritis"?"critical":"warning"}`}><Icon name={(alert?.icon||"trend") as IconName}/></span><div><b>{alert?.reason||"Tindak lanjut mustahik"}</b><p>{alert?`${alert.name} · ${alert.beneficiary_id||alert.program}`:"-"}</p></div><StatusBadge type={severity.toLowerCase()}>{severity}</StatusBadge></div>
-    <div className="form-grid"><label>Petugas lapangan<select value={chosen} onChange={e=>setOfficer(e.target.value)}>{officers.map(o=><option key={o}>{o}</option>)}</select></label><label>Tenggat waktu<input type="date" value={due} onChange={e=>setDue(e.target.value)}/></label><label className="full-field">Rekomendasi tindakan<textarea value={instruction} onChange={e=>setInstruction(e.target.value)}/></label></div>
-    <div className="human-confirm"><Icon name="shield" size={18}/><span>Keputusan follow-up dibuat oleh manajer dan akan tercatat dalam audit log.</span></div>
-    {error&&<p role="alert" style={{color:"#DC2626",fontSize:13,fontWeight:600}}>{error}</p>}
-    <footer><button className="outline-button" onClick={close}>Batal</button><button className="primary-button" disabled={busy||!chosen} onClick={submit}>{busy?"Menyimpan...":"Assign Tugas"}</button></footer></>
-    : <div className="success-state"><span><Icon name="check" size={34}/></span><h2>Tugas berhasil ditetapkan</h2><p>{chosen} akan menerima tugas ini di aplikasi mobile.</p><button className="primary-button" onClick={close}>Selesai</button></div>}
-  </div></div>;
-}
-
-
-function MobileApp({ onExit, onDemoAction }: { onExit: () => void; onDemoAction: (label: string) => void }) {
-  const [tab,setTab]=useState("home");
-  const [register,setRegister]=useState(false);
-  const [step,setStep]=useState(1);
-  const [synced,setSynced]=useState(false);
-  const [registrationPhoto,setRegistrationPhoto]=useState("");
-  const { user, beneficiaries, refresh, logout } = useData();
-  const [myTasks]=useApi<any[]>("/api/followups",[]);
-  const mine=beneficiaries.filter(b=>b.officer===user?.name);
-  const cutoff=new Date(Date.now()-30*864e5).toISOString().slice(0,10);
-  const dueList=[...mine].filter(b=>!b.lastCheckinIso||b.lastCheckinIso<cutoff).sort((a,b)=>String(a.lastCheckinIso||"").localeCompare(String(b.lastCheckinIso||"")));
-  const activeTasks=myTasks.filter(t=>t.status!=="COMPLETED");
-  const [reg,setReg]=useState<Record<string,any>>({});
-  const [regPhotoData,setRegPhotoData]=useState("");
-  const [regError,setRegError]=useState("");
-  const [regBusy,setRegBusy]=useState(false);
-  const saveRegistration=async()=>{
-    setRegBusy(true);setRegError("");
-    try{
-      await api("/api/beneficiaries",{method:"POST",body:{name:reg.name||"",phone:reg.phone||"",address:reg.address||"",familySize:parseInt(reg.familySize||"4"),program:String(reg.program||"UMKM Berdaya 2026").replace(/ 2026$/,""),officer:user?.name,consent:reg.consent!==false,consentDate:reg.consentDate||todayIso(),photo:regPhotoData||undefined}});
-      setRegister(false);setReg({});setRegPhotoData("");setRegistrationPhoto("");setTab("people");refresh();
-    }catch(e:any){setRegError(e.message)}finally{setRegBusy(false)}
-  };
-  const mobileNav: {id:string;label:string;icon:IconName}[] = [
-    {id:"home",label:"Beranda",icon:"home"},{id:"people",label:"Mustahik",icon:"users"},{id:"checkin",label:"Check-in",icon:"clipboard"},{id:"tasks",label:"Tugas",icon:"tasks"},{id:"profile",label:"Profil",icon:"person"}
-  ];
-  const startRegistration=()=>{setRegister(true);setStep(1);setReg({});setRegError("")};
-  return <div className="mobile-stage" onClick={(event)=>{
-    const button=(event.target as HTMLElement).closest("button");
-    if(!button || button.closest(".bottom-nav,.registration-flow,.notif-wrap") || button.classList.contains("round-add")) return;
-    const label=button.textContent?.trim()||button.getAttribute("aria-label")||"Buka detail";
-    const alreadyHandled=["Keluar","Tambah Mustahik","Sinkronkan","Selesai","Lihat semua","Kembali"];
-    if(!alreadyHandled.some(x=>label.includes(x))) onDemoAction(label);
-  }}>
-    <header className="mobile-preview-bar"><button onClick={onExit}>{user?.role==="field"?<><Icon name="logout" size={16}/> Keluar</>:"← Kembali"}</button><div><Logo compact/><span><b>TUMBUH Field</b><small>Aplikasi Petugas Lapangan</small></span></div><span className="preview-live"><i/> Terhubung</span></header>
-    <div className="phone-shell">
-      <div className="phone-status"><span>09:41</span><span>● ◒ ▰</span></div>
-      <div className="phone-screen">
-      {!register ? <>
-        {tab==="home"&&<div className="mobile-page home-page">
-          <header className="mobile-header"><div><small>{new Date().getHours()<11?"Selamat pagi,":new Date().getHours()<15?"Selamat siang,":new Date().getHours()<18?"Selamat sore,":"Selamat malam,"}</small><h2>{user?.name}</h2></div><div><NotificationBell className="mobile-bell" size={20} onNavigate={(p)=>setTab(p)}/><span className="avatar">{user?.initials}</span></div></header>
-          <div className="sync-banner"><span><Icon name={synced?"check":"sync"} size={17}/></span><div><b>{synced?"Data diperbarui":"Tersambung ke server"}</b><small>{synced?"Baru saja":"Data tersimpan langsung saat online"}</small></div><button onClick={()=>{refresh();setSynced(true)}}>{synced?"Selesai":"Sinkronkan"}</button></div>
-          <section className="mobile-hero"><span>TUGAS HARI INI</span><div><strong>{activeTasks.length}</strong><p>Tugas aktif<br/><b>{activeTasks.filter(t=>t.priority==="Tinggi").length} prioritas tinggi</b></p><button onClick={()=>setTab("tasks")}><Icon name="chevron"/></button></div></section>
-          <section className="quick-section"><div className="mobile-title"><h3>Aksi Cepat</h3></div><div className="quick-grid"><button onClick={startRegistration}><span><Icon name="users"/></span>Tambah Mustahik</button><button onClick={()=>setTab("checkin")}><span><Icon name="clipboard"/></span>Isi Baseline</button><button><span><Icon name="trend"/></span>Catat Intervensi</button><button onClick={()=>setTab("checkin")}><span><Icon name="check"/></span>Mulai Check-in</button></div></section>
-          <section><div className="mobile-title"><h3>Kunjungan Mendatang</h3><button onClick={()=>setTab("tasks")}>Lihat semua</button></div>{dueList.length===0&&<p style={{color:"#64748B",fontSize:13,padding:"8px 2px"}}>Semua mustahik dampingan sudah check-in bulan ini.</p>}{dueList.slice(0,3).map(b=><div className="visit-card with-photo" key={b.id} onClick={e=>{e.stopPropagation();onDemoAction(`Check-in ${b.name}`)}}><img src={b.image} alt={`Dokumentasi ${b.program}`}/><div><b>{b.name}</b><p>Check-in {b.program}</p><span><Icon name="clock" size={13}/> Terakhir: {b.checkin}</span></div><button><Icon name="chevron"/></button></div>)}</section>
-        </div>}
-        {tab==="people"&&<div className="mobile-page"><MobileTop nav={setTab} title="Mustahik" action={<button className="round-add" onClick={startRegistration}><Icon name="plus"/></button>}/><label className="mobile-search"><Icon name="search"/><input placeholder="Cari nama atau ID..."/></label><div className="mobile-chips"><button className="active">Semua</button><button>UMKM</button><button>Rentan</button></div><div className="mobile-list">{beneficiaries.map(b=><div className="mobile-person" key={b.id}><img src={b.image} alt={`Foto ${b.name}`}/><div><b>{b.name}</b><small>{b.id} · {b.program}</small><StatusBadge>{b.status}</StatusBadge></div><Icon name="chevron" size={17}/></div>)}</div></div>}
-        {tab==="checkin"&&<div className="mobile-page"><MobileTop nav={setTab} title="Check-in" /><div className="checkin-banner"><Icon name="clipboard"/><div><b>{mine.length} mustahik dampingan</b><span>{mine.length-dueList.length} sudah check-in · {dueList.length} perlu dikerjakan</span></div></div><h3 className="mobile-section-title">Perlu dikerjakan</h3>{dueList.slice(0,8).map((b,i)=><div className="checkin-card" key={b.id}><div><span className="avatar" style={{background:b.color,color:"#0B2D5B"}}>{b.initials}</span><span><b>{b.name}</b><small>{b.program}</small></span></div><p><Icon name="calendar" size={14}/> Check-in terakhir {b.checkin}{i<0?"":""}</p><button className="mobile-primary" onClick={e=>{e.stopPropagation();onDemoAction(`Check-in ${b.name}`)}}>Mulai Check-in</button></div>)}</div>}
-        {tab==="tasks"&&<div className="mobile-page"><MobileTop nav={setTab} title="Tugas Saya"/><div className="mobile-chips"><button className="active">Aktif {activeTasks.length}</button><button>Selesai</button></div>{activeTasks.length===0&&<p style={{padding:"24px 4px",color:"#64748B"}}>Belum ada tugas aktif.</p>}{activeTasks.map(t=><div className="mobile-task" key={t.id} onClick={()=>onDemoAction(`Follow-up: ${t.title}`)}><div><StatusBadge type={t.priority.toLowerCase()}>{t.priority==="Tinggi"?"Prioritas Tinggi":t.priority}</StatusBadge><small>{t.dueLabel}</small></div><h3>{t.title}</h3><p>{t.beneficiary_name} · {t.program}</p><div className="progress"><span style={{width:t.status==="PENDING"?"25%":t.status==="IN PROGRESS"?"55%":"85%"}}/></div><footer><span>{t.status==="PENDING"?"Belum dimulai":t.status==="IN PROGRESS"?"Dalam proses":"Menunggu review"}</span><button><Icon name="chevron"/></button></footer></div>)}</div>}
-        {tab==="profile"&&<div className="mobile-page profile-mobile"><MobileTop nav={setTab} title="Profil"/><div className="profile-hero"><span className="avatar large-avatar">{user?.initials}</span><h2>{user?.name}</h2><p>Field Officer · LAZ Tumbuh Bersama</p></div><div className="profile-menu"><button><Icon name="users"/><span><b>Program Saya</b><small>2 program aktif</small></span><Icon name="chevron"/></button><button onClick={()=>setSynced(true)}><Icon name="sync"/><span><b>Sinkronisasi Data</b><small>{synced?"Semua data tersinkron":"3 data menunggu"}</small></span><Icon name="chevron"/></button><button><Icon name="bell"/><span><b>Notifikasi</b><small>Aktif</small></span><Icon name="chevron"/></button><button><Icon name="shield"/><span><b>Privasi & Keamanan</b><small>Kelola akses aplikasi</small></span><Icon name="chevron"/></button><button className="mobile-logout" onClick={e=>{e.stopPropagation();logout()}}><Icon name="logout"/><span><b>Keluar</b><small>Kembali ke halaman login</small></span></button></div></div>}
-        <nav className="bottom-nav">{mobileNav.map(n=><button className={tab===n.id?"active":""} onClick={()=>setTab(n.id)} key={n.id}><Icon name={n.icon}/><span>{n.label}</span>{n.id==="tasks"&&activeTasks.length>0&&<i>{activeTasks.length}</i>}</button>)}</nav>
-      </> : <div className="registration-flow" onChange={e=>{const t=e.target as HTMLInputElement;if(t.name)setReg(f=>({...f,[t.name]:t.type==="checkbox"?t.checked:t.value}))}}>
-        <header><button onClick={()=>step===1?setRegister(false):setStep(step-1)}>←</button><div><small>Tambah Mustahik</small><h3>{["Informasi Pribadi","Informasi Program","Persetujuan Data","Review Data"][step-1]}</h3></div><span>{step}/4</span></header>
-        <div className="step-progress">{[1,2,3,4].map(i=><i className={i<=step?"active":""} key={i}/>)}</div>
-        <div className="registration-content">
-          {step===1&&<><FormIntro icon="person" title="Informasi dasar" text="Isi data minimum yang dibutuhkan untuk program."/><label className="mobile-photo-field">Foto profil opsional<input type="file" accept="image/*" onChange={e=>{const file=e.target.files?.[0];if(file){setRegistrationPhoto(URL.createObjectURL(file));if(file.size<=4*1024*1024){const r=new FileReader();r.onload=()=>setRegPhotoData(String(r.result));r.readAsDataURL(file);}}}}/></label>{registrationPhoto&&<div className="mobile-photo-preview"><img src={registrationPhoto} alt="Preview foto mustahik"/><span><Icon name="check" size={15}/> Foto siap disimpan</span></div>}<label>Nama lengkap<input name="name" defaultValue={reg.name} placeholder="Contoh: Aminah Putri"/></label><label>ID Mustahik<input value="Dibuat otomatis" readOnly/></label><label>Nomor telepon<input name="phone" defaultValue={reg.phone} placeholder="08xx xxxx xxxx"/></label><label>Alamat<textarea name="address" defaultValue={reg.address} placeholder="Alamat tempat tinggal saat ini"/></label><div className="two-input"><label>Jumlah anggota<select name="familySize" defaultValue={reg.familySize||"4"}>{[1,2,3,4,5,6,7,8].map(n=><option key={n} value={n}>{n} orang</option>)}</select></label><label>Wilayah<select><option>Yogyakarta</option></select></label></div></>}
-          {step===2&&<><FormIntro icon="users" title="Penugasan program" text="Hubungkan mustahik dengan program dan petugas."/><label>Program<select name="program" defaultValue={reg.program}><option>UMKM Berdaya 2026</option><option>Ternak Mandiri 2026</option><option>Warung Tumbuh 2026</option><option>Jahit Sejahtera 2026</option></select></label><label>Tanggal pendaftaran<input type="date" defaultValue={todayIso()}/></label><label>Petugas lapangan<input value={user?.name||""} readOnly/></label><label>Kelompok asnaf<select><option>Pilih sesuai hasil verifikasi</option></select></label></>}
-          {step===3&&<><FormIntro icon="shield" title="Persetujuan yang transparan" text="Pastikan calon penerima memahami tujuan pengolahan data."/><div className="consent-card"><Icon name="shield"/><p>Data digunakan untuk pemantauan perkembangan program, tindak lanjut, dan pelaporan agregat. Persetujuan tidak dianggap otomatis.</p></div><label className="check-label"><input type="checkbox" defaultChecked/><span>Informasi persetujuan telah dijelaskan dengan bahasa yang mudah dipahami.</span></label><label className="check-label"><input type="checkbox" name="consent" defaultChecked={reg.consent??true}/><span>Mustahik memberikan persetujuan untuk pemrosesan data.</span></label><label>Tanggal persetujuan<input name="consentDate" type="date" defaultValue={reg.consentDate??todayIso()}/></label><label>Metode persetujuan<select><option>Tertulis</option><option>Digital</option></select></label></>}
-          {step===4&&<><FormIntro icon="check" title="Periksa kembali" text="Pastikan informasi benar sebelum menyimpan."/><div className="review-mobile"><div><span>Nama</span><b>{reg.name||"(belum diisi)"}</b></div><div><span>Program</span><b>{reg.program||"UMKM Berdaya 2026"}</b></div><div><span>Petugas</span><b>{user?.name}</b></div><div><span>Consent</span><StatusBadge type={reg.consent===false?"menunggu-validasi":"aktif"}>{reg.consent===false?"Belum":"Aktif"}</StatusBadge></div></div><div className="offline-note"><Icon name="sync"/><p>Data akan disimpan aman dan disinkronkan saat koneksi tersedia.</p></div></>}
-        </div>
-        {regError&&<p role="alert" style={{color:"#DC2626",fontSize:13,fontWeight:600,margin:"0 20px 8px"}}>{regError}</p>}<footer><button className="mobile-secondary" onClick={()=>setRegister(false)}>Simpan Draft</button><button className="mobile-primary" disabled={regBusy} onClick={()=>step<4?setStep(step+1):saveRegistration()}>{step<4?"Lanjut":regBusy?"Menyimpan...":"Simpan Mustahik"}</button></footer>
-      </div>}
-      </div>
-    </div>
-  </div>;
-}
-
-function FormIntro({icon,title,text}:{icon:IconName;title:string;text:string}) { return <div className="form-intro"><span><Icon name={icon}/></span><div><h3>{title}</h3><p>{text}</p></div></div> }
-function MobileTop({title,action,nav}:{title:string;action?:React.ReactNode;nav:(p:string)=>void}) { return <header className="simple-mobile-header"><h2>{title}</h2>{action||<NotificationBell className="mobile-bell" size={20} onNavigate={nav}/>}</header> }
 
 function DemoActionModal({ action, close }: { action: string; close: () => void }) {
   const [step,setStep]=useState(1);
@@ -802,9 +437,8 @@ export default function App() {
   const [role,setRole]=useState<"manager" | "admin" | "field" | "beneficiary">("manager");
   const [page,setPageRaw]=useState("dashboard");
   const [mobile,setMobile]=useState(false);
-  const [assign,setAssign]=useState<any>(false);
   const [checkinFor,setCheckinFor]=useState<string|null|false>(false);
-  const [followupFor,setFollowupFor]=useState<string|null|false>(false);
+  const [followupFor,setFollowupFor]=useState<{id?:string;preset?:FollowupPreset}|false>(false);
   const [baselineFor,setBaselineFor]=useState<string|null|false>(false);
   const [demoAction,setDemoAction]=useState<string | null>(null);
   const home=(r:string)=>r==="admin"?"admin-dashboard":"dashboard";
@@ -833,18 +467,23 @@ export default function App() {
     api(`/api/stats?program=${encodeURIComponent(filters.program)}&months=${filters.months}`).then(setStats).catch(()=>{});
   },[authenticated,user,version,filters]);
   const logout=()=>{setDemoAction(null);setAuthenticated(false)};
+  const [warnCount,setWarnCount]=useState(0);
+  useEffect(()=>{
+    if(!authenticated||role!=="manager") return;
+    api<any>("/api/warnings").then(w=>setWarnCount(w.summary.newCritical)).catch(()=>{});
+  },[authenticated,role,version]);
   const nav:Nav={
     go:setPage,
     openBen:(id)=>setPage("ben/"+id),
     listBen:(f={})=>{setBenFilters({...DEFAULT_BEN_FILTERS,program:filters.program,...f});setPage("beneficiaries");},
     checkin:(id)=>setCheckinFor(id||null),
-    followup:(id)=>setFollowupFor(id||null),
+    followup:(id,preset)=>setFollowupFor({id,preset}),
     baseline:(id)=>setBaselineFor(id||null),
     action:(label)=>setDemoAction(label),
   };
   const wrap=(node:React.ReactNode)=><DataContext.Provider value={{user,beneficiaries:people,version,refresh,stats,filters,setFilters,programs,logout,setUser}}><NavContext.Provider value={nav}>{node}<Toaster/>
     {checkinFor!==false&&<CheckinWizard beneficiaryId={checkinFor||undefined} mobile={mobile} onClose={()=>setCheckinFor(false)}/>}
-    {followupFor!==false&&<FollowupModal beneficiaryId={followupFor||undefined} close={()=>setFollowupFor(false)}/>}
+    {followupFor!==false&&<FollowupModal beneficiaryId={followupFor.id} preset={followupFor.preset} close={()=>setFollowupFor(false)}/>}
     {baselineFor!==false&&<BaselineModal beneficiaryId={baselineFor||undefined} close={()=>setBaselineFor(false)}/>}
   </NavContext.Provider></DataContext.Provider>;
   if (checking) return null;
@@ -856,7 +495,7 @@ export default function App() {
   const benId=page.startsWith("ben/")?page.slice(4):null;
   const current=benId?"beneficiaries":page;
   const label=benId?(people.find(p=>p.id===benId)?.name||benId):(groups.flatMap(g=>g.items).find(i=>i.id===page)?.label||PAGE_TITLES[page]||pageMeta[page]?.[0]||"Dashboard");
-  const legacy=["graduation","warning","followup","insight","reports","settings","admin-dashboard","programs","users","indicators","audit"].includes(page);
+  const legacy=["insight","reports","settings","admin-dashboard","programs","users","indicators","audit"].includes(page);
   const renderPage=()=>{
     if(benId) return <BeneficiaryDetail id={benId}/>;
     if(page==="dashboard") return <Dashboard2/>;
@@ -865,9 +504,9 @@ export default function App() {
     if(page==="monitoring") return <Monitoring2/>;
     if(page==="admin-dashboard") return <AdminDashboard goTo={setPage}/>;
     if(["programs","users","indicators","audit"].includes(page)) return <AdminDataPage type={page as "programs" | "users" | "indicators" | "audit"} onAction={setDemoAction}/>;
-    if(page==="graduation") return <Graduation onReview={setDemoAction}/>;
-    if(page==="warning") return <Warning assign={(a)=>setAssign(a||true)}/>;
-    if(page==="followup") return <Followup onOpen={setDemoAction}/>;
+    if(page==="graduation") return <GraduationPage/>;
+    if(page==="warning") return <WarningsPage/>;
+    if(page==="followup") return <FollowupsPage/>;
     if(page==="reports") return <Reports/>;
     if(page==="settings") return <SettingsPage/>;
     return <PlaceholderInsight/>;
@@ -878,7 +517,7 @@ export default function App() {
       <aside className="t-side" aria-label="Navigasi utama">
         <Logo/>
         <div className="t-org"><span>LT</span><div><small>INSTITUSI</small><b>LAZ Tumbuh Bersama</b></div></div>
-        <nav className="t-nav">{groups.map(g=><div key={g.label}><div className="t-nav-label">{g.label}</div>{g.items.map(item=><button key={item.id} className={current===item.id?"active":""} aria-current={current===item.id?"page":undefined} onClick={()=>setPage(item.id)}><Icon name={item.icon} size={18}/><span>{item.label}</span>{item.id==="warning"&&(stats?.alerts.open??0)>0&&<i>{stats.alerts.open}</i>}</button>)}</div>)}</nav>
+        <nav className="t-nav">{groups.map(g=><div key={g.label}><div className="t-nav-label">{g.label}</div>{g.items.map(item=><button key={item.id} className={current===item.id?"active":""} aria-current={current===item.id?"page":undefined} onClick={()=>setPage(item.id)}><Icon name={item.icon} size={18}/><span>{item.label}</span>{item.id==="warning"&&warnCount>0&&<i title="Peringatan kritis belum ditangani">{warnCount}</i>}</button>)}</div>)}</nav>
         <div className="t-side-foot"><Avatar name={user?.name||"-"} size={34}/><div><b>{user?.name}</b><small>{user?.title}</small></div><button aria-label="Keluar" title="Keluar" onClick={logout}><Icon name="logout" size={17}/></button></div>
       </aside>
       <main className="t-main">
@@ -905,7 +544,6 @@ export default function App() {
           }}>{renderPage()}</div>:renderPage()}
         </div>
       </main>
-      {assign&&<AssignModal alert={assign===true?null:assign} close={()=>setAssign(false)}/>}
     </div>
     {demoAction&&<DemoActionModal action={demoAction} close={()=>setDemoAction(null)}/>}
   </>);

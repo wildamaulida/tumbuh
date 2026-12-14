@@ -339,7 +339,7 @@ async function migrateV2() {
   await addColumns("checkins", [["visit_date", "TEXT"], ...NUM.map((n) => [n, "INTEGER"]), ["capital_use", "TEXT"], ["training", "TEXT"], ["mentoring", "TEXT"],
     ["obstacles", "TEXT"], ["assistance_needed", "TEXT"], ["evidence", "TEXT"], ["client_id", "TEXT"], ["completeness", "INTEGER"], ["is_sample", "INTEGER NOT NULL DEFAULT 0"]]);
   await addColumns("baselines", [...NUM.map((n) => [n, "INTEGER"]), ["is_sample", "INTEGER NOT NULL DEFAULT 0"]]);
-  await addColumns("followups", [["beneficiary_id", "TEXT"], ["category", "TEXT"], ["created_at", "TEXT"], ["completed_at", "TEXT"]]);
+  await addColumns("followups", [["beneficiary_id", "TEXT"], ["category", "TEXT"], ["created_at", "TEXT"], ["completed_at", "TEXT"], ["issue_type", "TEXT"]]);
   await db.exec(`
     CREATE TABLE IF NOT EXISTS stage_history (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -351,6 +351,16 @@ async function migrateV2() {
     CREATE UNIQUE INDEX IF NOT EXISTS idx_checkins_client ON checkins(client_id);
     CREATE INDEX IF NOT EXISTS idx_checkins_ben ON checkins(beneficiary_id, created_at);
     CREATE TABLE IF NOT EXISTS app_meta (key TEXT PRIMARY KEY, value TEXT);
+    CREATE TABLE IF NOT EXISTS warning_reviews (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      beneficiary_id TEXT NOT NULL,
+      issue_type TEXT NOT NULL,
+      severity TEXT NOT NULL,
+      note TEXT,
+      actor TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_warning_reviews ON warning_reviews(beneficiary_id, issue_type, created_at);
   `);
   // Jalankan pengisian sekali saja (aman bila dua instance Vercel menyala bersamaan)
   const claim = await db.prepare("INSERT OR IGNORE INTO app_meta (key, value) VALUES ('v2_backfill', datetime('now'))").run();

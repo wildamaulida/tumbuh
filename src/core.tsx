@@ -238,12 +238,13 @@ export function Confirm({ title, text, confirmLabel = "Ya, lanjutkan", danger = 
 // ---------- Navigasi antar halaman ----------
 export type BenFilters = { q: string; program: string; stage: string; risk: string; officer: string; sort: string; candidate: boolean };
 export const DEFAULT_BEN_FILTERS: BenFilters = { q: "", program: "Semua Program", stage: "Semua Tahap", risk: "Semua Risiko", officer: "Semua Petugas", sort: "Terbaru diperbarui", candidate: false };
+export type FollowupPreset = { title?: string; priority?: string; category?: string; instruction?: string; issueType?: string };
 export type Nav = {
   go: (page: string) => void;
   openBen: (id: string) => void;
   listBen: (f?: Partial<BenFilters>) => void;
   checkin: (beneficiaryId?: string) => void;
-  followup: (beneficiaryId?: string) => void;
+  followup: (beneficiaryId?: string, preset?: FollowupPreset) => void;
   baseline: (beneficiaryId?: string) => void;
   action: (label: string) => void;
 };
@@ -291,4 +292,10 @@ export function LineChart({ points, format, color = "#2563EB", height = 240, uni
     </svg>
     {hp && hp.value !== null && <div className="t-tip" style={{ left: `${(x(hover!) / W) * 100}%`, top: `${(y(hp.value) / H) * 100}%` }}><b>{format(hp.value)}{unit}</b>{hp.label}{hp.n !== undefined && ` · ${hp.n} mustahik`}</div>}
   </div>;
+}
+
+/** Kartu angka ringkas; bila onClick diberikan, berfungsi sebagai filter. */
+export function StatCard({ label, value, note, tone = "blue", icon, active = false, onClick }: { label: string; value: React.ReactNode; note?: string; tone?: string; icon?: IconName; active?: boolean; onClick?: () => void }) {
+  const inner = <><div className="top"><span>{label}</span>{icon && <i className={"ico t-" + tone}><Icon name={icon} size={16} /></i>}</div><strong>{value}</strong>{note && <small>{note}</small>}</>;
+  return onClick ? <button className={"t-kpi t-stat" + (active ? " active" : "")} aria-pressed={active} onClick={onClick}>{inner}</button> : <div className="t-kpi t-stat static">{inner}</div>;
 }

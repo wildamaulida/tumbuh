@@ -209,6 +209,28 @@ export function listRow(r) {
   };
 }
 
+/** Asesmen kemandirian: 5 dimensi dengan acuan yang ditampilkan apa adanya. */
+export function assess(r) {
+  const baseNet = r.baseline?.net_income, lastNet = r.latestNum("net_income");
+  const recent3 = r.cks.slice(-3);
+  const dim = (name, ok, missing, evidence) => ({ name, status: missing ? "Data kurang" : ok ? "Terpenuhi" : "Belum", evidence });
+  const sav0 = r.baseline?.savings, sav1 = r.latestNum("savings"), as0 = r.baseline?.assets, as1 = r.latestNum("assets");
+  const assessment = [
+    dim("Kemandirian ekonomi", baseNet != null && lastNet >= baseNet * 1.3, baseNet == null || lastNet == null,
+      baseNet != null && lastNet != null ? `Pendapatan bersih ${Math.round(((lastNet - baseNet) / Math.abs(baseNet || 1)) * 100)}% dibanding baseline (acuan ≥ +30%)` : "Butuh angka baseline & check-in"),
+    dim("Keberlanjutan usaha", recent3.length === 3 && !recent3.some(isDown) && !/berhenti|tutup/i.test(r.last?.business_condition || ""), recent3.length < 3,
+      recent3.length < 3 ? `Baru ${recent3.length} check-in (butuh 3)` : `3 check-in terakhir: ${recent3.map((c) => (isUp(c) ? "naik" : isDown(c) ? "turun" : "tetap")).join(", ")}`),
+    dim("Ketahanan rumah tangga", r.last?.basic_needs === "Terpenuhi", !r.last?.basic_needs, `Kebutuhan dasar: ${r.last?.basic_needs || "belum diukur"}`),
+    dim("Tabungan & aset", sav1 > (sav0 ?? Infinity) && as1 >= (as0 ?? Infinity), sav0 == null || sav1 == null,
+      sav0 != null && sav1 != null ? `Tabungan ${sav1 > sav0 ? "naik" : "belum naik"}, aset ${as1 >= as0 ? "naik/tetap" : "turun"}` : "Butuh angka tabungan & aset"),
+    dim("Partisipasi program", r.cks.length >= 3 && r.ivs.length >= 1, false, `${r.cks.length} check-in · ${r.ivs.length} intervensi`),
+  ];
+  const met = assessment.filter((a) => a.status === "Terpenuhi").length, missing = assessment.filter((a) => a.status === "Data kurang").length;
+  const recommendation = missing ? "Lengkapi data sebelum evaluasi kemandirian" : met >= 4 ? "Layak diajukan untuk evaluasi kemandirian" : "Lanjutkan pendampingan";
+  const netPct = baseNet != null && lastNet != null ? Math.round(((lastNet - baseNet) / Math.abs(baseNet || 1)) * 100) : null;
+  return { assessment, met, missing, recommendation, netPct };
+}
+
 /** Detail lengkap satu mustahik. `forBeneficiary` menyembunyikan risiko & catatan internal. */
 export async function beneficiaryDetail(id, { forBeneficiary = false } = {}) {
   const ctx = await loadAll();
@@ -244,21 +266,7 @@ export async function beneficiaryDetail(id, { forBeneficiary = false } = {}) {
       notes: r.graduated ? (gradH ? `Disetujui ${gradH.actor}` : "Status graduated dari data awal") : "Belum graduated", documents: [] },
   ];
 
-  const baseNet = r.baseline?.net_income, lastNet = r.latestNum("net_income");
-  const recent3 = r.cks.slice(-3);
-  const dim = (name, ok, missing, evidence) => ({ name, status: missing ? "Data kurang" : ok ? "Terpenuhi" : "Belum", evidence });
-  const sav0 = r.baseline?.savings, sav1 = r.latestNum("savings"), as0 = r.baseline?.assets, as1 = r.latestNum("assets");
-  const assessment = [
-    dim("Kemandirian ekonomi", baseNet != null && lastNet >= baseNet * 1.3, baseNet == null || lastNet == null,
-      baseNet != null && lastNet != null ? `Pendapatan bersih ${Math.round(((lastNet - baseNet) / Math.abs(baseNet || 1)) * 100)}% dibanding baseline (acuan ≥ +30%)` : "Butuh angka baseline & check-in"),
-    dim("Keberlanjutan usaha", recent3.length === 3 && !recent3.some(isDown) && !/berhenti|tutup/i.test(r.last?.business_condition || ""), recent3.length < 3,
-      recent3.length < 3 ? `Baru ${recent3.length} check-in (butuh 3)` : `3 check-in terakhir: ${recent3.map((c) => (isUp(c) ? "naik" : isDown(c) ? "turun" : "tetap")).join(", ")}`),
-    dim("Ketahanan rumah tangga", r.last?.basic_needs === "Terpenuhi", !r.last?.basic_needs, `Kebutuhan dasar: ${r.last?.basic_needs || "belum diukur"}`),
-    dim("Tabungan & aset", sav1 > (sav0 ?? Infinity) && as1 >= (as0 ?? Infinity), sav0 == null || sav1 == null,
-      sav0 != null && sav1 != null ? `Tabungan ${sav1 > sav0 ? "naik" : "belum naik"}, aset ${as1 >= as0 ? "naik/tetap" : "turun"}` : "Butuh angka tabungan & aset"),
-    dim("Partisipasi program", r.cks.length >= 3 && r.ivs.length >= 1, false, `${r.cks.length} check-in · ${r.ivs.length} intervensi`),
-  ];
-  const met = assessment.filter((a) => a.status === "Terpenuhi").length, missing = assessment.filter((a) => a.status === "Data kurang").length;
+  const { assessment, met, missing, recommendation } = assess(r);
 
   const out = {
     id: b.id, name: b.name, program: b.program, stage: r.stage, status: b.status, trend: b.trend, officer: b.officer,
@@ -283,8 +291,7 @@ export async function beneficiaryDetail(id, { forBeneficiary = false } = {}) {
     followups: fus.map((f) => ({ ...f, dueLabel: fmtDate(f.due) })),
     stageHistory: hist.map((h) => ({ ...h, date: fmtDate(h.created_at) })),
     assessment, assessmentSummary: { met, total: assessment.length, missing,
-      recommendation: missing ? "Lengkapi data sebelum evaluasi kemandirian" : met >= 4 ? "Layak diajukan untuk evaluasi kemandirian" : "Lanjutkan pendampingan",
-      weighted: null },
+      recommendation, weighted: null },
   };
 }
 
@@ -309,4 +316,85 @@ export async function schedule({ officer = "", program = "" } = {}) {
   const avgComplete = recent.length ? Math.round(recent.reduce((a, c) => a + c.completeness, 0) / recent.length) : null;
   return { upcoming, overdue, completed: recent, additional, quality: { avgComplete, incomplete: recent.filter((c) => c.completeness < 70).length,
     noBaseline: rows.filter((r) => !r.baseline).length, total: rows.length } };
+}
+
+/** Status graduasi: pipeline tahap, kandidat dengan asesmen, dan riwayat graduasi. */
+export async function graduation({ program = "" } = {}) {
+  const ctx = await loadAll();
+  const now = Date.now();
+  const rows = ctx.people.filter(inProgram(program)).map((b) => derive(b, ctx, now)).filter(Boolean);
+  const pipeline = STAGES.map((s) => ({ stage: s, count: rows.filter((r) => r.stage === s).length }));
+  const months = (r) => Math.max(0, Math.round((now - t(r.b.created_at)) / (30.4 * DAY)));
+  const pool = rows.filter((r) => ["Berkembang", "Menuju Mandiri"].includes(r.stage)).map((r) => {
+    const a = assess(r);
+    return { id: r.b.id, name: r.b.name, program: r.b.program, officer: r.b.officer, stage: r.stage, risk: r.risk, candidate: r.candidate,
+      met: a.met, total: a.assessment.length, missing: a.missing, recommendation: a.recommendation, netPct: a.netPct, months: months(r),
+      dims: a.assessment.map((x) => ({ name: x.name, status: x.status, evidence: x.evidence })),
+      lastMonitoring: r.last ? fmtDate(r.last.visit_date || r.last.created_at) : null, photo: r.b.photo, color: r.b.color };
+  }).sort((a, b) => Number(b.candidate) - Number(a.candidate) || b.met - a.met || a.missing - b.missing);
+  const byId = new Map(ctx.people.map((p) => [p.id, p]));
+  const allHist = [...ctx.history.values()].flat();
+  const graduations = allHist.filter((h) => h.to_stage === "Graduated" && (!program || byId.get(h.beneficiary_id)?.program === program))
+    .sort((a, b) => (a.created_at < b.created_at ? 1 : -1))
+    .map((h) => { const p = byId.get(h.beneficiary_id); return { id: h.beneficiary_id, name: p?.name, program: p?.program, actor: h.actor, reason: h.reason, from: h.from_stage, date: fmtDate(h.created_at) }; });
+  const graduated = rows.filter((r) => r.graduated).map((r) => ({ id: r.b.id, name: r.b.name, program: r.b.program, officer: r.b.officer, months: months(r),
+    since: (() => { const h = (ctx.history.get(r.b.id) || []).find((x) => x.to_stage === "Graduated"); return h ? fmtDate(h.created_at) : "Data awal"; })(),
+    lastMonitoring: r.last ? fmtDate(r.last.visit_date || r.last.created_at) : null }));
+  const moves90 = allHist.filter((h) => now - t(h.created_at) <= 90 * DAY && (!program || byId.get(h.beneficiary_id)?.program === program));
+  const up = moves90.filter((h) => STAGES.indexOf(h.to_stage) > STAGES.indexOf(h.from_stage)).length;
+  return {
+    pipeline, candidates: pool, graduations: graduations.slice(0, 12), graduated,
+    summary: { total: rows.length, eligible: pool.filter((p) => p.candidate).length, ready: pool.filter((p) => p.met >= 4 && !p.missing).length,
+      dataGap: pool.filter((p) => p.missing).length, graduated: graduated.length, graduatedYear: allHist.filter((h) => h.to_stage === "Graduated" && now - t(h.created_at) <= 365 * DAY && (!program || byId.get(h.beneficiary_id)?.program === program)).length,
+      movesUp90: up, movesDown90: moves90.length - up },
+  };
+}
+
+export const ISSUE_TYPES = { overdue: "Check-in terlambat", decline: "Pendapatan menurun", business: "Kondisi usaha", data: "Kualitas data", review: "Perlu tinjauan intervensi" };
+const SEV_RANK = { Kritis: 0, Waspada: 1, Perhatian: 2 };
+
+/** Early warning: semua temuan aturan per mustahik, dengan status tinjauan & tindak lanjut. */
+export async function warnings({ program = "", officer = "" } = {}) {
+  const ctx = await loadAll();
+  const now = Date.now();
+  const reviews = await db.prepare("SELECT * FROM warning_reviews ORDER BY created_at DESC").all();
+  const lastReview = new Map();
+  for (const r of reviews) { const k = r.beneficiary_id + ":" + r.issue_type; if (!lastReview.has(k)) lastReview.set(k, r); }
+  const openFu = new Map();
+  for (const f of ctx.followups) if (f.beneficiary_id && f.status !== "COMPLETED") { if (!openFu.has(f.beneficiary_id)) openFu.set(f.beneficiary_id, []); openFu.get(f.beneficiary_id).push(f); }
+  const rows = ctx.people.filter(inProgram(program)).filter((b) => !officer || b.officer === officer).map((b) => derive(b, ctx, now)).filter((r) => r && r.issues.length);
+  const items = [];
+  for (const r of rows) for (const [type, severity, text, action] of r.issues) {
+    const rev = lastReview.get(r.b.id + ":" + type);
+    // Tinjauan berlaku 30 hari dan gugur bila tingkat keparahan memburuk
+    const reviewed = rev && now - t(rev.created_at) <= 30 * DAY && SEV_RANK[severity] >= SEV_RANK[rev.severity] ? rev : null;
+    const fus = openFu.get(r.b.id) || [];
+    const fu = fus.find((f) => f.issue_type === type) || fus[0] || null;
+    const status = fu ? "Ditindaklanjuti" : reviewed ? "Ditinjau" : "Baru";
+    items.push({ key: r.b.id + ":" + type, id: r.b.id, name: r.b.name, program: r.b.program, officer: r.b.officer || "Belum ditugaskan", stage: r.stage,
+      type, typeLabel: ISSUE_TYPES[type], severity, text, action, since: r.since, status,
+      lastMonitoring: r.last ? fmtDate(r.last.visit_date || r.last.created_at) : "Belum pernah",
+      review: reviewed ? { actor: reviewed.actor, note: reviewed.note, date: fmtDate(reviewed.created_at) } : null,
+      followup: fu ? { id: fu.id, title: fu.title, status: fu.status, officer: fu.officer, due: fmtDate(fu.due), overdue: fu.due < new Date(now).toISOString().slice(0, 10) } : null,
+      photo: r.b.photo, color: r.b.color });
+  }
+  items.sort((a, b) => SEV_RANK[a.severity] - SEV_RANK[b.severity] || ({ Baru: 0, Ditinjau: 1, Ditindaklanjuti: 2 }[a.status] - { Baru: 0, Ditinjau: 1, Ditindaklanjuti: 2 }[b.status]) || b.since - a.since);
+  const count = (f) => items.filter(f).length;
+  const sevs = ["Kritis", "Waspada", "Perhatian"];
+  return {
+    items,
+    summary: {
+      total: items.length, people: rows.length, newCritical: count((i) => i.severity === "Kritis" && i.status === "Baru"),
+      bySeverity: Object.fromEntries(sevs.map((s) => [s, count((i) => i.severity === s)])),
+      byStatus: { Baru: count((i) => i.status === "Baru"), Ditinjau: count((i) => i.status === "Ditinjau"), Ditindaklanjuti: count((i) => i.status === "Ditindaklanjuti") },
+      byType: Object.fromEntries(Object.keys(ISSUE_TYPES).map((k) => [k, count((i) => i.type === k)])),
+    },
+    rules: [
+      ["Check-in terlambat", "Waspada bila > 45 hari sejak kunjungan terakhir; Kritis bila > 60 hari atau belum pernah dikunjungi setelah 30 hari."],
+      ["Pendapatan menurun", "Waspada bila check-in terakhir menurun; Kritis bila menurun dua kali berturut-turut."],
+      ["Kondisi usaha", "Waspada bila usaha mengalami kendala; Kritis bila usaha berhenti atau tutup."],
+      ["Kualitas data", "Perhatian bila baseline belum diisi setelah 14 hari, atau kelengkapan check-in terakhir < 70%."],
+      ["Perlu tinjauan intervensi", "Perhatian bila ≥ 3 check-in tanpa kenaikan dan tidak ada intervensi dalam 6 bulan."],
+    ],
+  };
 }

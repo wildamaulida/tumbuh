@@ -70,6 +70,9 @@ Tambahkan `DATABASE_URL` dan `DATABASE_AUTH_TOKEN` untuk memakai Turso; tanpa it
 | `GET /api/monitoring/schedule` | manager, admin, petugas (miliknya) | Jadwal terlambat / mendatang / selesai / kunjungan tambahan + kualitas data |
 | `PATCH /api/beneficiaries/:id/stage` | manager | Ubah tahap pertumbuhan (alasan wajib; Graduated perlu konfirmasi) |
 | `GET /api/checkins/:id/evidence` | sesuai akses mustahik | Foto bukti kunjungan |
+| `GET /api/graduation` | manager, admin | Pipeline tahap, kandidat + asesmen 5 dimensi, riwayat graduasi |
+| `GET /api/warnings`, `POST /api/warnings/review` | manager (petugas: miliknya, baca saja) | Early warning berbasis aturan + status tinjauan/tindak lanjut |
+| `POST /api/portal/requests` | mustahik | Koreksi data / bantuan / keberatan → tugas untuk petugas |
 
 Setiap perubahan dicatat di audit log.
 
@@ -79,6 +82,8 @@ Setiap perubahan dicatat di audit log.
 - Risiko, status monitoring, dan kandidat graduasi dihitung dengan **aturan transparan** di `server/intel.js` (bukan AI). Aturannya ditampilkan di aplikasi.
 - Check-in tidak pernah menimpa data lama. Duplikat pada tanggal yang sama perlu konfirmasi; `clientId` mencegah kiriman ganda dari antrean offline.
 - **Data contoh:** angka ekonomi (omzet, pendapatan, tabungan, dst.) untuk data awal dibuat otomatis dan ditandai `is_sample = 1`. Di aplikasi muncul label "Data contoh". Data yang diinput pengguna tidak pernah ditandai contoh.
+- Alur follow-up: Belum dimulai → Dikerjakan → Menunggu review → Selesai. Petugas tidak bisa menutup tugas sendiri; manajer menyetujui atau mengembalikan dengan catatan.
+- Early warning yang ditinjau manajer disembunyikan dari "Belum ditangani" selama 30 hari, kecuali kondisinya memburuk.
 - Migrasi skema (`migrateV2` di `server/db.js`) bersifat aditif dan berjalan otomatis sekali saat server pertama kali menyala, termasuk di Turso.
 
 ## Struktur

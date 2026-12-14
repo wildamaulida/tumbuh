@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { api } from "../api";
-import { Icon, useData, useApi, useNav, Badge, Avatar, Skeleton, Empty, ErrorNote, Modal, toast, RISK_TONE, STAGE_TONE } from "../core";
+import { Icon, useData, useApi, useNav, Badge, Avatar, Skeleton, Empty, ErrorNote, Modal, toast, RISK_TONE, STAGE_TONE , type FollowupPreset } from "../core";
 import { getDrafts, getOutbox, Money, Choice } from "./CheckinWizard";
 
 type Item = { id: string; name: string; program: string; officer: string; stage: string; risk: string; due: string; dueLabel: string; daysLate: number; last: string | null; reason: string | null; photo?: string | null; color?: string };
@@ -67,11 +67,11 @@ export default function Monitoring() {
   </>;
 }
 
-export function FollowupModal({ beneficiaryId, close }: { beneficiaryId?: string; close: () => void }) {
+export function FollowupModal({ beneficiaryId, preset, close }: { beneficiaryId?: string; preset?: FollowupPreset; close: () => void }) {
   const { beneficiaries, refresh } = useData();
   const [officers] = useApi<string[]>("/api/officers", []);
   const b = beneficiaries.find((x) => x.id === beneficiaryId);
-  const [f, setF] = useState({ beneficiaryId: beneficiaryId || "", title: b?.riskReason ? `Tindak lanjut: ${b.riskReason}` : "", officer: b?.officer || "", due: new Date(Date.now() + 5 * 864e5).toISOString().slice(0, 10), priority: b?.risk === "Kritis" ? "Tinggi" : "Sedang", category: "Kunjungan", instruction: "" });
+  const [f, setF] = useState({ beneficiaryId: beneficiaryId || "", title: preset?.title || (b?.riskReason ? `Tindak lanjut: ${b.riskReason}` : ""), officer: b?.officer || "", due: new Date(Date.now() + (preset?.priority === "Tinggi" ? 3 : 5) * 864e5).toISOString().slice(0, 10), priority: preset?.priority || (b?.risk === "Kritis" ? "Tinggi" : "Sedang"), category: preset?.category || "Kunjungan", instruction: preset?.instruction || "", issueType: preset?.issueType || "" });
   const [busy, setBusy] = useState(false), [err, setErr] = useState("");
   const set = (k: string, v: string) => setF({ ...f, [k]: v });
   const officer = f.officer && officers.includes(f.officer) ? f.officer : officers[0] || "";

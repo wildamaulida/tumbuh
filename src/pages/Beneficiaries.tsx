@@ -253,7 +253,7 @@ export function BeneficiaryDetail({ id }: { id: string }) {
   </>;
 }
 
-function StageDialog({ d, close }: { d: any; close: () => void }) {
+export function StageDialog({ d, close }: { d: any; close: () => void }) {
   const { refresh } = useData();
   const [stage, setStage] = useState(d.stage);
   const [reason, setReason] = useState("");

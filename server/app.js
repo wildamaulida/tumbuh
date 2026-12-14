@@ -3,7 +3,7 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { db, audit, ready } from "./db.js";
 import { computeStats, buildExport, toXlsx } from "./reports.js";
-import { dashboard, activities, loadAll, derive, listRow, beneficiaryDetail, schedule, completeness, STAGES, LEGACY_STATUS } from "./intel.js";
+import { dashboard, activities, loadAll, derive, listRow, beneficiaryDetail, schedule, completeness, graduation, warnings, ISSUE_TYPES, STAGES, LEGACY_STATUS } from "./intel.js";
 import { BUSINESS } from "./db.js";
 
 const JWT_SECRET = process.env.JWT_SECRET || "dev-only-secret-ganti-di-produksi";
@@ -174,6 +174,29 @@ app.get("/api/activities", auth, allow("manager", "admin"), async (req, res) => 
 app.get("/api/monitoring/schedule", auth, allow("manager", "admin", "field"), async (req, res) => {
   const program = clean(req.query.program, 120);
   res.json(await schedule({ officer: officerScope(req.user), program: program && program !== "Semua Program" ? program : "" }));
+});
+
+const programParam = (req) => { const p = clean(req.query.program, 120); return p && p !== "Semua Program" ? p : ""; };
+
+app.get("/api/graduation", auth, allow("manager", "admin"), async (req, res) => {
+  res.json(await graduation({ program: programParam(req) }));
+});
+
+app.get("/api/warnings", auth, allow("manager", "admin", "field"), async (req, res) => {
+  res.json(await warnings({ program: programParam(req), officer: officerScope(req.user) }));
+});
+
+app.post("/api/warnings/review", auth, allow("manager"), async (req, res) => {
+  const id = clean(req.body.beneficiaryId, 20), type = clean(req.body.type, 20), note = clean(req.body.note, 500);
+  if (!ISSUE_TYPES[type]) return res.status(400).json({ error: "Jenis peringatan tidak valid." });
+  if (!note || note.length < 5) return res.status(400).json({ error: "Tulis catatan tinjauan (minimal 5 karakter)." });
+  const ctx = await loadAll();
+  const b = ctx.people.find((p) => p.id === id);
+  const issue = b && derive(b, ctx)?.issues.find((i) => i[0] === type);
+  if (!issue) return res.status(404).json({ error: "Peringatan ini sudah tidak aktif." });
+  await db.prepare("INSERT INTO warning_reviews (beneficiary_id, issue_type, severity, note, actor) VALUES (?,?,?,?,?)").run(id, type, issue[1], note, req.user.name);
+  await audit(req.user.name, "Meninjau early warning", id);
+  res.status(201).json({ ok: true });
 });
 
 app.post("/api/beneficiaries", auth, allow("field", "manager", "admin"), async (req, res) => {
@@ -353,9 +376,10 @@ app.post("/api/followups", auth, allow("manager"), async (req, res) => {
   if (!title) return res.status(400).json({ error: "Judul tugas wajib diisi." });
   const ben = alert?.beneficiary_id || clean(req.body.beneficiaryId, 20) ? await db.prepare("SELECT * FROM beneficiaries WHERE id = ?").get(alert?.beneficiary_id || clean(req.body.beneficiaryId, 20)) : null;
   const priority = ["Tinggi", "Sedang", "Rendah"].includes(req.body.priority) ? req.body.priority : alert?.severity === "Kritis" ? "Tinggi" : "Sedang";
-  const info = (await db.prepare("INSERT INTO followups (title,beneficiary_name,program,officer,due,status,priority,instruction,alert_id,beneficiary_id,category,created_at) VALUES (?,?,?,?,?,'PENDING',?,?,?,?,?,date('now'))")
+  const issueType = ISSUE_TYPES[req.body.issueType] ? req.body.issueType : null;
+  const info = (await db.prepare("INSERT INTO followups (title,beneficiary_name,program,officer,due,status,priority,instruction,alert_id,beneficiary_id,category,issue_type,created_at) VALUES (?,?,?,?,?,'PENDING',?,?,?,?,?,?,date('now'))")
     .run(title, alert?.name || ben?.name || clean(req.body.beneficiaryName, 120) || "-", alert?.program || ben?.program || clean(req.body.program, 120) || "-",
-      officer, clean(req.body.due, 10) || today(), priority, clean(req.body.instruction), alert?.id ?? null, ben?.id ?? null, clean(req.body.category, 60) || "Pendampingan usaha"));
+      officer, clean(req.body.due, 10) || today(), priority, clean(req.body.instruction), alert?.id ?? null, ben?.id ?? null, clean(req.body.category, 60) || "Pendampingan usaha", issueType));
   if (alert) (await db.prepare("UPDATE alerts SET officer = ? WHERE id = ?").run(officer, alert.id));
   await audit(req.user.name, "Assign follow-up", alert?.beneficiary_id || alert?.name || title);
   res.status(201).json({ id: Number(info.lastInsertRowid) });
@@ -364,11 +388,30 @@ app.post("/api/followups", auth, allow("manager"), async (req, res) => {
 app.patch("/api/followups/:id", auth, allow("manager", "field"), async (req, res) => {
   const f = (await db.prepare("SELECT * FROM followups WHERE id = ?").get(req.params.id));
   if (!f) return res.status(404).json({ error: "Tugas tidak ditemukan." });
-  const status = ["PENDING", "IN PROGRESS", "NEEDS REVIEW", "COMPLETED"].includes(req.body.status) ? req.body.status : f.status;
-  if (req.user.role === "field" && f.officer !== req.user.name) return res.status(403).json({ error: "Tugas ini bukan milik Anda." });
-  (await db.prepare("UPDATE followups SET status = ?, result = COALESCE(?, result), decision = COALESCE(?, decision), priority = CASE WHEN ? = 'COMPLETED' THEN 'Selesai' ELSE priority END, completed_at = CASE WHEN ? = 'COMPLETED' THEN COALESCE(completed_at, date('now')) ELSE completed_at END WHERE id = ?")
-    .run(status, clean(req.body.result), clean(req.body.decision, 200), status, status, f.id));
-  await audit(req.user.name, "Memperbarui follow-up", f.title);
+  const STATUSES = ["PENDING", "IN PROGRESS", "NEEDS REVIEW", "COMPLETED"];
+  const status = STATUSES.includes(req.body.status) ? req.body.status : f.status;
+  const isField = req.user.role === "field";
+  if (isField && f.officer !== req.user.name) return res.status(403).json({ error: "Tugas ini bukan milik Anda." });
+  if (isField && status === "COMPLETED") return res.status(403).json({ error: "Tugas diselesaikan setelah ditinjau manajer." });
+  if (f.status === "COMPLETED" && status !== "COMPLETED") return res.status(400).json({ error: "Tugas yang sudah selesai tidak dapat dibuka kembali." });
+  const result = clean(req.body.result), decision = clean(req.body.decision, 500);
+  if (status === "NEEDS REVIEW" && f.status !== "NEEDS REVIEW" && !(result || f.result)) return res.status(400).json({ error: "Isi hasil tindakan sebelum mengirim untuk review." });
+  // Manajer mengembalikan tugas ke petugas: wajib catatan
+  const returning = !isField && f.status === "NEEDS REVIEW" && status === "IN PROGRESS";
+  if (returning && (!decision || decision.length < 5)) return res.status(400).json({ error: "Tulis catatan alasan pengembalian (minimal 5 karakter)." });
+  let officer = f.officer, due = f.due, priority = f.priority;
+  if (!isField) {
+    if (req.body.officer && req.body.officer !== f.officer) {
+      if (!(await db.prepare("SELECT 1 FROM users WHERE name = ? AND role = 'field' AND status = 'Aktif'").get(req.body.officer))) return res.status(400).json({ error: "Petugas tidak valid." });
+      officer = req.body.officer;
+    }
+    if (req.body.due && /^\d{4}-\d{2}-\d{2}$/.test(req.body.due)) due = req.body.due;
+    if (["Tinggi", "Sedang", "Rendah"].includes(req.body.priority)) priority = req.body.priority;
+  }
+  if (status === "COMPLETED") priority = "Selesai";
+  await db.prepare("UPDATE followups SET status = ?, result = COALESCE(?, result), decision = COALESCE(?, decision), officer = ?, due = ?, priority = ?, completed_at = CASE WHEN ? = 'COMPLETED' THEN COALESCE(completed_at, date('now')) ELSE completed_at END WHERE id = ?")
+    .run(status, result, decision, officer, due, priority, status, f.id);
+  await audit(req.user.name, "Memperbarui follow-up", f.beneficiary_id || f.title);
   res.json({ ok: true });
 });
 

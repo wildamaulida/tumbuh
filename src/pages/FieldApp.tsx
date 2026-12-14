@@ -185,6 +185,7 @@ function TaskSheet({ task, close }: { task: any; close: () => void }) {
     <h2>{task.title}</h2><p className="t-muted">{task.beneficiary_name} · {task.program}</p>
     {task.instruction && <div className="t-info"><Icon name="tasks" size={16} /><span><b>Instruksi manajer:</b><br />{task.instruction}</span></div>}
     <p className="t-meta">Status: <b>{STATUS_LABEL[task.status]}</b></p>
+    {task.decision && <div className={"t-info" + (task.status === "IN PROGRESS" ? " warn" : "")}><Icon name={task.status === "IN PROGRESS" ? "alert" : "check"} size={16} /><span><b>Catatan manajer:</b><br />{task.decision}</span></div>}
     {!next && task.result && <div className="t-info"><Icon name="check" size={16} /><span><b>Hasil yang dikirim:</b><br />{task.result}</span></div>}
     {next && <label className="t-field">Hasil tindakan<textarea className="t-textarea" value={result} onChange={(e) => setResult(e.target.value)} placeholder="Apa yang sudah dilakukan dan bagaimana hasilnya?" /></label>}
     {err && <ErrorNote text={err} />}
