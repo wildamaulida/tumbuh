@@ -100,7 +100,7 @@ export default function FieldApp({ onExit, onAction }: { onExit: () => void; onA
             <div className="f-menu">
               <div><Icon name="users" size={18} /><span><b>Mustahik dampingan</b><small>{beneficiaries.length} orang · {[...new Set(beneficiaries.map((b) => b.program))].join(", ") || "-"}</small></span></div>
               <button onClick={() => sync()} disabled={syncing || !online}><Icon name="sync" size={18} /><span><b>Sinkronisasi data</b><small>{outbox.length ? `${outbox.length} menunggu dikirim` : "Semua data tersinkron"}</small></span><Icon name="chevron" size={16} /></button>
-              <div><Icon name="shield" size={18} /><span><b>Privasi & keamanan</b><small>Anda hanya dapat melihat mustahik dampingan sendiri. Setiap akses tercatat di audit log.</small></span></div>
+              <div><Icon name="shield" size={18} /><span><b>Privasi & keamanan</b><small>Akses tercatat di audit log</small></span></div>
               <button className="danger" onClick={() => { if (outbox.length && !confirm(`${outbox.length} check-in belum terkirim dan tetap tersimpan di perangkat ini. Keluar sekarang?`)) return; user?.role === "field" ? logout() : onExit(); }}><Icon name="logout" size={18} /><span><b>Keluar</b><small>Kembali ke halaman login</small></span></button>
             </div>
           </div>}

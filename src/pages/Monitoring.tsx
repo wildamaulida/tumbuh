@@ -31,20 +31,18 @@ export default function Monitoring() {
       <section className="t-card">
         <div className="t-tabs" role="tablist" style={{ margin: "-6px -4px 8px" }}>{tabs.map(([k, l, n]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "active" : ""} onClick={() => setTab(k)}>{l}<em>{n}</em></button>)}</div>
         {loading && !s ? <Skeleton rows={8} height={30} /> : list.length === 0 ? <Empty title={tab === "overdue" ? "Tidak ada check-in terlambat" : "Tidak ada data"} text={tab === "overdue" ? "Semua mustahik terpantau sesuai jadwal." : undefined} /> :
-          tab === "completed" ? (list as Done[]).slice(0, 40).map((c) => <div key={c.checkinId} className="t-sched-row" style={{ gridTemplateColumns: "minmax(0,1.4fr) minmax(0,1fr) auto auto" }}>
-            <div><b style={{ fontSize: 14 }}>{c.name}</b><small style={{ display: "block", color: "var(--c-text-2)", fontSize: 12.5 }}>{c.program} · {c.id}</small></div>
-            <div style={{ fontSize: 13.5 }}>{c.officer}<small style={{ display: "block", color: "var(--c-text-2)", fontSize: 12.5 }}>Kunjungan {c.date}</small></div>
-            <div className="t-sched-badges"><Badge tone={c.income?.startsWith("Meningkat") ? "green" : c.income?.startsWith("Menurun") ? "red" : "gray"} dot={false}>{c.income}</Badge><Badge tone={c.completeness >= 90 ? "green" : c.completeness >= 70 ? "blue" : "amber"} dot={false}>Lengkap {c.completeness}%</Badge></div>
+          tab === "completed" ? (list as Done[]).slice(0, 40).map((c) => <div key={c.checkinId} className="t-sched-row" style={{ gridTemplateColumns: "minmax(0,1fr) auto auto" }}>
+            <div><b style={{ fontSize: 14 }}>{c.name}</b><small style={{ display: "block", color: "var(--c-text-2)", fontSize: 12.5 }}>{c.program} · {c.date}</small></div>
+            <div className="t-sched-badges"><Badge tone={c.income?.startsWith("Meningkat") ? "green" : c.income?.startsWith("Menurun") ? "red" : "gray"} dot={false}>{c.income}</Badge></div>
             <button className="t-btn t-btn-sm" onClick={() => nav.openBen(c.id)}>Lihat Riwayat</button>
           </div>) :
           (list as Item[]).slice(0, 40).map((b) => { const d = new Date(b.due + "T00:00:00"); const late = b.daysLate > 0; return <div key={b.id} className="t-sched-row">
             <div className={"t-date" + (late ? " late" : "")}><b>{d.getDate()}</b><span>{MON[d.getMonth()]}</span></div>
-            <div style={{ display: "flex", gap: 10, alignItems: "center", minWidth: 0 }}><Avatar name={b.name} photo={b.photo} color={b.color} size={34} /><div style={{ minWidth: 0 }}><b style={{ fontSize: 14 }}>{b.name}</b><small style={{ display: "block", color: "var(--c-text-2)", fontSize: 12.5 }}>{b.program} · {b.id}</small></div></div>
-            <div style={{ fontSize: 13.5 }}>{b.officer}<small style={{ display: "block", color: "var(--c-text-2)", fontSize: 12.5 }}>Terakhir: {b.last || "belum pernah"}</small></div>
-            <div className="t-sched-badges">{late ? <Badge tone="red">Terlambat {b.daysLate} hari</Badge> : <Badge tone="blue" dot={false}>{-b.daysLate} hari lagi</Badge>}<Badge tone={RISK_TONE[b.risk]}>Risiko {b.risk}</Badge></div>
+            <div style={{ display: "flex", gap: 10, alignItems: "center", minWidth: 0 }}><Avatar name={b.name} photo={b.photo} color={b.color} size={34} /><div style={{ minWidth: 0 }}><b style={{ fontSize: 14 }}>{b.name}</b><small style={{ display: "block", color: "var(--c-text-2)", fontSize: 12.5 }}>{b.program}</small></div></div>
+            <div className="t-sched-badges">{late ? <Badge tone="red">Terlambat {b.daysLate} hari</Badge> : <Badge tone="blue" dot={false}>{-b.daysLate} hari lagi</Badge>}</div>
             <div className="t-actions">{canCheckin ? <button className="t-btn t-btn-sm t-btn-primary" onClick={() => nav.checkin(b.id)}>Mulai Check-in</button> : <button className="t-btn t-btn-sm" onClick={() => nav.openBen(b.id)}>Lihat</button>}</div>
           </div>; })}
-        {list.length > 40 && <p className="t-meta" style={{ marginTop: 10 }}>Menampilkan 40 dari {list.length}. Gunakan Data Mustahik untuk penyaringan lebih lanjut.</p>}
+        {list.length > 40 && <p className="t-meta" style={{ marginTop: 10 }}>Menampilkan 40 dari {list.length}.</p>}
       </section>
       <div className="t-stack">
         <section className="t-card"><div className="t-card-head"><div><h3>Kualitas Data Monitoring</h3></div></div>

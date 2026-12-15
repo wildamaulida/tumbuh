@@ -58,8 +58,8 @@ export function AdminDashboard() {
     <div className="t-stats t-section">
       <StatCard label="Program aktif" value={programs ? programs.filter((p) => p.status === "Aktif").length : "–"} note={programs ? `${programs.length} program terdaftar` : ""} icon="chart" onClick={() => nav.go("programs")} />
       <StatCard label="Mustahik" value={programs ? fmtNum(total) : "–"} note={programs ? `${programs.reduce((a, p) => a + p.graduated, 0)} graduated` : ""} icon="users" tone="cyan" onClick={() => nav.go("beneficiaries")} />
-      <StatCard label="Petugas aktif" value={users ? activeOfficers : "–"} note={users && activeOfficers ? `rata-rata ${Math.round(total / activeOfficers)} mustahik per petugas` : ""} icon="person" tone="green" onClick={() => nav.go("users")} />
-      <StatCard label="Skor data bersih" value={dq ? pc(dq.summary.clean) : "–"} note={dq ? `${dq.summary.affected} mustahik perlu perbaikan data` : ""} icon="shield" tone={dq && dq.summary.clean >= 85 ? "green" : "amber"} onClick={() => nav.go("quality")} />
+      <StatCard label="Petugas aktif" value={users ? activeOfficers : "–"} note={users && activeOfficers ? `±${Math.round(total / activeOfficers)} per petugas` : ""} icon="person" tone="green" onClick={() => nav.go("users")} />
+      <StatCard label="Skor data bersih" value={dq ? pc(dq.summary.clean) : "–"} note={dq ? `${dq.summary.affected} perlu perbaikan` : ""} icon="shield" tone={dq && dq.summary.clean >= 85 ? "green" : "amber"} onClick={() => nav.go("quality")} />
     </div>
     <div className="t-grid-2 t-section">
       <section className="t-card">
@@ -83,17 +83,16 @@ function ProgramTable({ programs, title, onEdit }: { programs: Program[] | null;
   return <section className="t-card t-section">
     <div className="t-card-head"><div><h2>{title}</h2></div></div>
     {!programs ? <Skeleton rows={5} height={28} /> : programs.length === 0 ? <Empty icon="chart" title="Belum ada program" /> : <div className="t-table-wrap"><table className="t-table wrap-head">
-      <thead><tr><th>Program</th><th>Status</th><th>Periode</th><th>Mustahik</th><th>Serapan anggaran</th><th>Monitoring tepat waktu</th><th>Pendapatan naik</th><th>Indeks indikator</th>{onEdit && <th></th>}</tr></thead>
+      <thead><tr><th>Program</th><th>Status</th><th>Mustahik</th><th>Serapan anggaran</th><th>Indeks</th><th></th></tr></thead>
       <tbody>{programs.map((p) => <tr key={p.id} onClick={() => nav.go("program/" + p.id)}>
-        <td><b>{p.name}</b><small>{p.manager} · {p.officers.length} petugas</small></td>
+        <td><b>{p.name}</b><small>{p.period}</small></td>
         <td><Badge tone={PROG_TONE[p.status] || "gray"}>{p.status}</Badge></td>
-        <td>{p.period}</td>
-        <td>{p.total}<small>{p.active} aktif · {p.graduated} graduated</small></td>
-        <td>{bar(p.usedPct, (p.usedPct ?? 0) >= 90 ? "#EF4444" : "#2563EB")}<small>{rp(p.used, true)} / {rp(p.budget, true)}</small></td>
-        <td>{bar(p.monitoringPct, (p.monitoringPct ?? 0) >= 80 ? "#10B981" : "#F59E0B")}</td>
-        <td>{pc(p.positivePct)}</td>
-        <td><b>{p.index ?? "–"}</b>{p.index != null && <small>dari 100</small>}</td>
-        {onEdit && <td onClick={(e) => e.stopPropagation()}><button className="t-btn t-btn-sm" onClick={() => onEdit(p)}>Ubah</button></td>}
+        <td>{p.total}</td>
+        <td>{bar(p.usedPct, (p.usedPct ?? 0) >= 90 ? "#EF4444" : "#2563EB")}</td>
+        <td><b>{p.index ?? "–"}</b></td>
+        <td style={{ textAlign: "right", whiteSpace: "nowrap" }} onClick={(e) => e.stopPropagation()}>
+          {onEdit && <button className="t-btn t-btn-sm t-btn-ghost" onClick={() => onEdit(p)}>Ubah</button>}
+          <button className="t-btn t-btn-sm" onClick={() => nav.go("program/" + p.id)}>Rincian <Icon name="chevron" size={14} /></button></td>
       </tr>)}</tbody></table></div>}
   </section>;
 }
@@ -113,9 +112,9 @@ export function ProgramsPage({ startNew = false }: { startNew?: boolean }) {
     {error && <ErrorNote text={error} />}
     <div className="t-stats t-section">
       <StatCard label="Program aktif" value={programs ? programs.filter((p) => p.status === "Aktif").length : "–"} note={programs ? `${programs.length} total · ${programs.filter((p) => p.status === "Draft").length} draft` : ""} icon="chart" active={status === "Aktif"} onClick={() => setStatus(status === "Aktif" ? "Semua Status" : "Aktif")} />
-      <StatCard label="Total anggaran" value={programs ? rp(sum("budget"), true) : "–"} note="Alokasi seluruh program" icon="report" tone="navy" />
-      <StatCard label="Tersalurkan" value={programs ? rp(sum("used"), true) : "–"} note={programs && sum("budget") ? `${Math.round((sum("used") / sum("budget")) * 100)}% dari alokasi · dari nilai intervensi` : ""} icon="trend" tone="green" />
-      <StatCard label="Mustahik" value={programs ? fmtNum(programs.reduce((a, p) => a + p.total, 0)) : "–"} note="Di seluruh program" icon="users" tone="cyan" />
+      <StatCard label="Total anggaran" value={programs ? rp(sum("budget"), true) : "–"} icon="report" tone="navy" />
+      <StatCard label="Tersalurkan" value={programs ? rp(sum("used"), true) : "–"} note={programs && sum("budget") ? `${Math.round((sum("used") / sum("budget")) * 100)}% dari alokasi` : ""} icon="trend" tone="green" />
+      <StatCard label="Mustahik" value={programs ? fmtNum(programs.reduce((a, p) => a + p.total, 0)) : "–"} icon="users" tone="cyan" />
     </div>
     <div className="t-toolbar t-section">
       <label className="t-search-inline"><Icon name="search" size={16} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari program atau manager..." /></label>
@@ -204,8 +203,8 @@ export function ProgramDetailPage({ id }: { id: string }) {
       <section className="t-card"><h3 className="t-h3">Tujuan program</h3><p className="t-muted">{p.objectives || "–"}</p></section></div>}
     <div className="t-stats t-section">
       <StatCard label="Mustahik" value={s.total} note={`${s.active} aktif · ${s.graduated} graduated · ${s.candidates} kandidat`} icon="users" onClick={() => nav.listBen({ program: p.name })} />
-      <StatCard label="Monitoring tepat waktu" value={pc(s.monitoringPct)} note={`${s.checkins} check-in dalam ${d.period}`} icon="clipboard" tone={(s.monitoringPct ?? 0) >= 80 ? "green" : "amber"} />
-      <StatCard label="Pendapatan bersih naik" value={pc(s.positivePct)} note={s.netMedian == null ? "" : `median ${s.netMedian > 0 ? "+" : ""}${s.netMedian}% vs baseline`} icon="trend" tone="green" />
+      <StatCard label="Monitoring tepat waktu" value={pc(s.monitoringPct)} icon="clipboard" tone={(s.monitoringPct ?? 0) >= 80 ? "green" : "amber"} />
+      <StatCard label="Pendapatan bersih naik" value={pc(s.positivePct)} note={s.netMedian == null ? "" : `median ${s.netMedian > 0 ? "+" : ""}${s.netMedian}%`} icon="trend" tone="green" />
       <StatCard label="Serapan anggaran" value={pc(p.usedPct)} note={`${rp(d.budget.used, true)} dari ${rp(d.budget.total, true)}`} icon="report" tone={(p.usedPct ?? 0) >= 90 ? "red" : "navy"} />
     </div>
     <div className="t-grid-2 t-section">
@@ -235,8 +234,8 @@ export function ProgramDetailPage({ id }: { id: string }) {
       </section>
       <section className="t-card">
         <div className="t-card-head"><div><h2>Petugas Lapangan</h2></div></div>
-        {d.officers.length === 0 ? <p className="t-meta">Belum ada petugas.</p> : <div className="t-table-wrap"><table className="t-table"><thead><tr><th>Petugas</th><th>Aktif</th><th>Monitoring</th><th>Berisiko</th></tr></thead>
-          <tbody>{d.officers.map((o) => <tr key={o.name} style={{ cursor: "default" }}><td><b>{o.name}</b></td><td>{o.active}</td><td>{bar(o.monitoringPct, (o.monitoringPct ?? 0) >= 80 ? "#10B981" : "#F59E0B")}</td><td>{o.atRisk}</td></tr>)}</tbody></table></div>}
+        {d.officers.length === 0 ? <p className="t-meta">Belum ada petugas.</p> : <div className="t-table-wrap"><table className="t-table"><thead><tr><th>Petugas</th><th>Aktif</th><th>Monitoring</th><th className="col-opt">Berisiko</th></tr></thead>
+          <tbody>{d.officers.map((o) => <tr key={o.name} style={{ cursor: "default" }}><td><b>{o.name}</b></td><td>{o.active}</td><td>{bar(o.monitoringPct, (o.monitoringPct ?? 0) >= 80 ? "#10B981" : "#F59E0B")}</td><td className="col-opt">{o.atRisk}</td></tr>)}</tbody></table></div>}
       </section>
     </div>
     <IndicatorScoreCard scores={d.indicators} />
@@ -351,6 +350,7 @@ export function UsersPage() {
   const [q, setQ] = useState(""), [role, setRole] = useState("Semua Peran"), [status, setStatus] = useState("Semua Status");
   const [edit, setEdit] = useState<User | "new" | null>(null);
   const [move, setMove] = useState<User | null>(null);
+  const [view, setView] = useState<User | null>(null);
   const [reset, setReset] = useState<User | null>(null), [temp, setTemp] = useState<string | null>(null), [busy, setBusy] = useState(false);
   const rows = (users || []).filter((u) => (role === "Semua Peran" || ROLE_LABEL[u.role] === role) && (status === "Semua Status" || u.status === status)
     && (!q || `${u.name} ${u.email} ${u.title}`.toLowerCase().includes(q.toLowerCase())));
@@ -364,7 +364,7 @@ export function UsersPage() {
       <button className="t-btn t-btn-sm t-btn-primary" style={{ marginLeft: "auto" }} onClick={() => setMove(u)}>Alihkan mustahik</button></div>)}
     <div className="t-stats t-section">
       {(["manager", "admin", "field"] as const).map((r) => <StatCard key={r} label={ROLE_LABEL[r]} value={users ? users.filter((u) => u.role === r && u.status === "Aktif").length : "–"} note={users ? `${users.filter((u) => u.role === r && u.status !== "Aktif").length} nonaktif` : ""} icon={r === "field" ? "clipboard" : r === "admin" ? "settings" : "chart"} tone={ROLE_TONE[r]} active={role === ROLE_LABEL[r]} onClick={() => setRole(role === ROLE_LABEL[r] ? "Semua Peran" : ROLE_LABEL[r])} />)}
-      <StatCard label="Akun nonaktif" value={users ? users.filter((u) => u.status !== "Aktif").length : "–"} note="Tidak dapat masuk ke sistem" icon="person" tone="gray" active={status === "Nonaktif"} onClick={() => setStatus(status === "Nonaktif" ? "Semua Status" : "Nonaktif")} />
+      <StatCard label="Akun nonaktif" value={users ? users.filter((u) => u.status !== "Aktif").length : "–"} icon="person" tone="gray" active={status === "Nonaktif"} onClick={() => setStatus(status === "Nonaktif" ? "Semua Status" : "Nonaktif")} />
     </div>
     <section className="t-card">
       <div className="t-toolbar" style={{ marginBottom: 12 }}>
@@ -373,21 +373,26 @@ export function UsersPage() {
         <select className="t-select" value={status} onChange={(e) => setStatus(e.target.value)}><option>Semua Status</option><option>Aktif</option><option>Nonaktif</option></select>
       </div>
       {!users ? <Skeleton rows={6} /> : <div className="t-table-wrap"><table className="t-table wrap-head">
-        <thead><tr><th>Pengguna</th><th>Peran</th><th>Akses program</th><th>Mustahik didampingi</th><th>Tugas aktif</th><th>Aktivitas terakhir</th><th>Status</th><th></th></tr></thead>
-        <tbody>{rows.map((u) => <tr key={u.id} style={{ cursor: "default" }}>
+        <thead><tr><th>Pengguna</th><th>Peran</th><th>Mustahik</th><th>Status</th><th></th></tr></thead>
+        <tbody>{rows.map((u) => <tr key={u.id} onClick={() => setView(u)}>
           <td><div style={{ display: "flex", gap: 10, alignItems: "center" }}><Avatar name={u.name} size={34} /><div><b>{u.name}{u.self && <em className="t-you">Anda</em>}</b><small>{u.email}</small></div></div></td>
-          <td><Badge tone={ROLE_TONE[u.role]} dot={false}>{ROLE_LABEL[u.role]}</Badge><small>{u.title}</small></td>
-          <td className="wrap" style={{ maxWidth: 200 }}>{u.program_access}</td>
+          <td><Badge tone={ROLE_TONE[u.role]} dot={false}>{ROLE_LABEL[u.role]}</Badge></td>
           <td>{u.role === "field" ? <b style={u.status !== "Aktif" && u.assigned ? { color: "#B91C1C" } : undefined}>{u.assigned}</b> : "–"}</td>
-          <td>{u.role === "field" ? u.openTasks : "–"}</td>
-          <td>{u.lastActive || <span className="t-meta">Belum pernah</span>}</td>
           <td><Badge tone={u.status === "Aktif" ? "green" : "gray"}>{u.status}</Badge></td>
-          <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
-            <button className="t-btn t-btn-sm" onClick={() => setEdit(u)}>Ubah</button>{" "}
-            {u.role === "field" && u.assigned > 0 && <><button className="t-btn t-btn-sm" onClick={() => setMove(u)}>Alihkan</button>{" "}</>}
-            {!u.self && <button className="t-btn t-btn-sm t-btn-ghost" onClick={() => { setTemp(null); setReset(u); }}>Reset sandi</button>}
-          </td></tr>)}</tbody></table></div>}
+          <td style={{ textAlign: "right" }}><button className="t-btn t-btn-sm" onClick={(e) => { e.stopPropagation(); setView(u); }}>Rincian <Icon name="chevron" size={14} /></button></td></tr>)}</tbody></table></div>}
     </section>
+    {view && <Modal title={view.name} subtitle={view.email} onClose={() => setView(null)} footer={<>
+      {!view.self && <button className="t-btn t-btn-ghost" onClick={() => { setTemp(null); setReset(view); setView(null); }}>Reset sandi</button>}
+      {view.role === "field" && view.assigned > 0 && <button className="t-btn" onClick={() => { setMove(view); setView(null); }}>Alihkan mustahik</button>}
+      <button className="t-btn t-btn-primary" onClick={() => { setEdit(view); setView(null); }}>Ubah</button></>}>
+      <div className="t-kv">
+        <div><small>Peran</small><span>{ROLE_LABEL[view.role]}{view.title ? ` · ${view.title}` : ""}</span></div>
+        <div><small>Status</small><span>{view.status}</span></div>
+        <div><small>Akses program</small><span>{view.program_access || "–"}</span></div>
+        <div><small>Aktivitas terakhir</small><span>{view.lastActive || "Belum pernah"}</span></div>
+        {view.role === "field" && <><div><small>Mustahik didampingi</small><span>{view.assigned}</span></div><div><small>Tugas aktif</small><span>{view.openTasks}</span></div></>}
+      </div>
+    </Modal>}
     {edit && <UserModal user={edit === "new" ? null : edit} programs={programs} users={users || []} close={() => setEdit(null)} />}
     {move && <ReassignModal from={move} users={users || []} close={() => setMove(null)} />}
     {reset && (temp ? <Modal title="Kata sandi sementara" subtitle={`Untuk ${reset.name}`} onClose={() => { setReset(null); setTemp(null); }}

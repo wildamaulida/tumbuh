@@ -50,9 +50,9 @@ export default function Followups() {
 
     <div className="t-stats">
       <StatCard label="Tugas aktif" value={fmtNum(active.length)} note={`${active.filter((t) => t.priority === "Tinggi").length} prioritas tinggi`} icon="tasks" tone="blue" active={!quick} onClick={() => setQuick("")} />
-      <StatCard label="Melewati tenggat" value={fmtNum(active.filter(late).length)} note="Perlu dihubungi atau dijadwalkan ulang" icon="clock" tone="red" active={quick === "late"} onClick={() => setQuick(quick === "late" ? "" : "late")} />
-      <StatCard label="Menunggu review" value={fmtNum(tasks.filter((t) => t.status === "NEEDS REVIEW").length)} note="Hasil lapangan menunggu keputusan" icon="check" tone="amber" active={quick === "review"} onClick={() => setQuick(quick === "review" ? "" : "review")} />
-      <StatCard label="Selesai 30 hari" value={fmtNum(done30.length)} note={avg == null ? "Belum ada data durasi" : `Rata-rata ${avg} hari dari ditugaskan`} icon="award" tone="green" />
+      <StatCard label="Melewati tenggat" value={fmtNum(active.filter(late).length)} icon="clock" tone="red" active={quick === "late"} onClick={() => setQuick(quick === "late" ? "" : "late")} />
+      <StatCard label="Menunggu review" value={fmtNum(tasks.filter((t) => t.status === "NEEDS REVIEW").length)} icon="check" tone="amber" active={quick === "review"} onClick={() => setQuick(quick === "review" ? "" : "review")} />
+      <StatCard label="Selesai 30 hari" value={fmtNum(done30.length)} note={avg == null ? "" : `±${avg} hari penyelesaian`} icon="award" tone="green" />
     </div>
 
     <section className="t-card">

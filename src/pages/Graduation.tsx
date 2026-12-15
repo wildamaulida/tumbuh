@@ -43,10 +43,10 @@ export default function Graduation() {
     {error && <ErrorNote text={error} />}
 
     <div className="t-stats">
-      <StatCard label="Memenuhi kriteria awal" value={s ? fmtNum(s.eligible) : "–"} note="Lolos aturan kandidat graduasi" icon="award" tone="green" active={f === "eligible"} onClick={() => setFilter("eligible")} />
-      <StatCard label="Asesmen ≥ 4 dari 5" value={s ? fmtNum(s.ready) : "–"} note="Layak diajukan untuk evaluasi" icon="check" tone="blue" active={f === "ready"} onClick={() => setFilter("ready")} />
-      <StatCard label="Data asesmen kurang" value={s ? fmtNum(s.dataGap) : "–"} note="Perlu dilengkapi sebelum dievaluasi" icon="alert" tone="amber" active={f === "gap"} onClick={() => setFilter("gap")} />
-      <StatCard label="Sudah graduated" value={s ? fmtNum(s.graduated) : "–"} note={s ? `${s.graduatedYear} disetujui dalam 12 bulan terakhir` : ""} icon="users" tone="navy" active={tab === "graduated"} onClick={() => setTab("graduated")} />
+      <StatCard label="Memenuhi kriteria awal" value={s ? fmtNum(s.eligible) : "–"} icon="award" tone="green" active={f === "eligible"} onClick={() => setFilter("eligible")} />
+      <StatCard label="Asesmen ≥ 4 dari 5" value={s ? fmtNum(s.ready) : "–"} icon="check" tone="blue" active={f === "ready"} onClick={() => setFilter("ready")} />
+      <StatCard label="Data asesmen kurang" value={s ? fmtNum(s.dataGap) : "–"} icon="alert" tone="amber" active={f === "gap"} onClick={() => setFilter("gap")} />
+      <StatCard label="Sudah graduated" value={s ? fmtNum(s.graduated) : "–"} note={s ? `${s.graduatedYear} dalam 12 bulan` : ""} icon="users" tone="navy" active={tab === "graduated"} onClick={() => setTab("graduated")} />
     </div>
 
     <section className="t-card t-section">

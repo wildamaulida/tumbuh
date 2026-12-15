@@ -23,9 +23,9 @@ export default function NotificationsPage() {
 
     <div className="t-stats t-section">
       <StatCard label="Belum dibaca" value={data?.unread ?? "–"} note={data ? `dari ${data.items.length} notifikasi` : ""} icon="bell" tone="blue" active={tab === "unread"} onClick={() => setTab("unread")} />
-      <StatCard label="Prioritas" value={data ? count("danger") : "–"} note="Kritis atau melewati tenggat" icon="alert" tone="red" />
-      <StatCard label="Perlu perhatian" value={data ? count("warning") : "–"} note="Belum dibaca" icon="clock" tone="amber" />
-      <StatCard label="Riwayat dibaca" value={data ? data.items.length - data.unread : "–"} note="Notifikasi yang sudah dibuka" icon="check" tone="green" active={tab === "read"} onClick={() => setTab("read")} />
+      <StatCard label="Prioritas" value={data ? count("danger") : "–"} icon="alert" tone="red" />
+      <StatCard label="Perlu perhatian" value={data ? count("warning") : "–"} icon="clock" tone="amber" />
+      <StatCard label="Riwayat dibaca" value={data ? data.items.length - data.unread : "–"} icon="check" tone="green" active={tab === "read"} onClick={() => setTab("read")} />
     </div>
 
     <section className="t-card">

@@ -67,12 +67,11 @@ export default function Warnings() {
         {loading && !d ? <Skeleton rows={8} height={34} /> : list.length === 0 ? <Empty icon="check" title={status === "Baru" ? "Semua peringatan sudah ditangani" : "Tidak ada peringatan pada filter ini"} text="Ubah filter untuk melihat peringatan lain." /> : <div>
           {list.slice((cur - 1) * 10, cur * 10).map((i) => <div key={i.key} className="t-warn-row">
             <i className={"sev-" + i.severity} aria-hidden />
-            <button className="t-expand t-who" onClick={() => nav.openBen(i.id)}><Avatar name={i.name} photo={i.photo} color={i.color} size={36} /><div><b>{i.name}</b><small>{i.program} · {i.officer}</small></div></button>
-            <div className="t-line"><div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}><Badge tone={RISK_TONE[i.severity]}>{i.severity}</Badge><b style={{ fontSize: 13.5 }}>{i.typeLabel}</b></div>
-              <small title={i.text}>{i.action}</small></div>
+            <button className="t-expand t-who" onClick={() => nav.openBen(i.id)}><Avatar name={i.name} photo={i.photo} color={i.color} size={36} /><div><b>{i.name}</b><small>{i.program}</small></div></button>
+            <div className="t-line"><div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}><Badge tone={RISK_TONE[i.severity]}>{i.severity}</Badge><b style={{ fontSize: 13.5 }} title={i.text}>{i.typeLabel}</b></div>
+              </div>
             <div className="t-line"><Badge tone={STATUS_TONE[i.status]} dot={false}>{i.status === "Baru" ? "Belum ditangani" : i.status}</Badge>
-              {i.followup ? <small>Tenggat {i.followup.due}{i.followup.overdue ? " (lewat)" : ""}</small>
-                : i.review ? <small title={i.review.note}>Ditinjau {i.review.date}</small> : null}</div>
+              </div>
             <div className="t-actions">
               {isMgr && !i.followup && <button className="t-btn t-btn-sm t-btn-primary" onClick={() => assign(i)}>Tugaskan</button>}
               {isMgr && i.status === "Baru" && <button className="t-btn t-btn-sm" onClick={() => setReview(i)}>Tinjau</button>}

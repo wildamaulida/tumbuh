@@ -66,11 +66,10 @@ export default function QualityPage() {
       </div>
       {!d ? <Skeleton rows={6} /> : rows.length === 0 ? <Empty icon="check" title="Tidak ada masalah data" text="Semua data pada filter ini lengkap dan wajar." /> : <>
         <div className="t-table-wrap"><table className="t-table">
-          <thead><tr><th>Mustahik</th><th>Masalah</th><th>Detail</th><th>Petugas</th><th></th></tr></thead>
+          <thead><tr><th>Mustahik</th><th>Masalah</th><th>Petugas</th><th></th></tr></thead>
           <tbody>{paged.rows.map((i, n) => <tr key={i.id + i.type + n} style={{ cursor: "default" }}>
-            <td><button className="t-link" onClick={() => nav.openBen(i.id)}><b>{i.name}</b></button><small>{i.id} · {i.program}</small></td>
-            <td><Badge tone={TONE[i.type]}>{i.label}</Badge></td>
-            <td className="wrap" style={{ maxWidth: 360 }}>{i.detail}<small>{i.fix}</small></td>
+            <td><button className="t-link" onClick={() => nav.openBen(i.id)}><b>{i.name}</b></button><small>{i.program}</small></td>
+            <td title={`${i.detail} — ${i.fix}`}><Badge tone={TONE[i.type]}>{i.label}</Badge><small>{i.detail}</small></td>
             <td>{i.officer}</td>
             <td style={{ textAlign: "right" }}>{(manager || (i.type === "officer" && user?.role === "admin")) && <button className="t-btn t-btn-sm" onClick={() => fixAction(i)}>
               {i.type === "officer" ? "Alihkan petugas" : i.type === "baseline" ? "Isi baseline" : "Tugaskan"}</button>}</td>

@@ -102,10 +102,10 @@ export default function Reports() {
     {d && d.programs.length > 1 && <section className="t-card t-section">
       <div className="t-card-head"><div><h2>Ringkasan per Program</h2></div></div>
       <div className="t-table-wrap"><table className="t-table wrap-head">
-        <thead><tr><th>Program</th><th>Mustahik</th><th>Aktif</th><th>Graduated</th><th>Pendapatan naik</th><th>Median perubahan</th><th>Kebutuhan dasar terpenuhi</th><th>Monitoring tepat waktu</th></tr></thead>
+        <thead><tr><th>Program</th><th>Mustahik</th><th>Graduated</th><th>Pendapatan naik</th><th>Median perubahan</th></tr></thead>
         <tbody>{d.programs.map((p) => <tr key={p.name} onClick={() => setFilters({ ...filters, program: p.name })}>
-          <td><b>{p.name}</b></td><td>{p.total}</td><td>{p.active}</td><td>{p.graduated}</td><td>{pc(p.positivePct)}</td>
-          <td>{p.netMedian == null ? "–" : `${p.netMedian > 0 ? "+" : ""}${p.netMedian}%`}</td><td>{pc(p.needsPct)}</td><td>{pc(p.monitoringPct)}</td></tr>)}</tbody></table></div>
+          <td><b>{p.name}</b></td><td>{p.total}</td><td>{p.graduated}</td><td>{pc(p.positivePct)}</td>
+          <td>{p.netMedian == null ? "–" : `${p.netMedian > 0 ? "+" : ""}${p.netMedian}%`}</td></tr>)}</tbody></table></div>
     </section>}
   </>;
 }

@@ -300,3 +300,12 @@ export function StatCard({ label, value, note, tone = "blue", icon, active = fal
   const inner = <><div className="top"><span>{label}</span>{icon && <i className={"ico t-" + tone}><Icon name={icon} size={16} /></i>}</div><strong>{value}</strong>{note && <small>{note}</small>}</>;
   return onClick ? <button className={"t-kpi t-stat" + (active ? " active" : "")} aria-pressed={active} onClick={onClick}>{inner}</button> : <div className="t-kpi t-stat static">{inner}</div>;
 }
+
+/** Tombol "Rincian" yang membuka tabel/isi lengkap dalam modal, agar halaman depan tetap ringkas. */
+export function DetailButton({ title, children, label = "Rincian" }: { title: string; children: React.ReactNode; label?: string }) {
+  const [open, setOpen] = useState(false);
+  return <>
+    <button className="t-btn t-btn-sm" onClick={() => setOpen(true)}>{label} <Icon name="chevron" size={14} /></button>
+    {open && <Modal wide title={title} onClose={() => setOpen(false)}>{children}</Modal>}
+  </>;
+}

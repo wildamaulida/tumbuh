@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { downloadExcel } from "../exporters";
-import { Icon, useData, useApi, useNav, Badge, Skeleton, ErrorNote, STAGES, STAGE_COLOR, toast } from "../core";
+import { Icon, useData, useApi, useNav, Badge, Skeleton, ErrorNote, STAGES, STAGE_COLOR, toast, DetailButton } from "../core";
 
 type Prog = { name: string; total: number; active: number; graduated: number; positivePct: number | null; measured: number; netMedian: number | null; monitoringPct: number | null;
   riskPct: number | null; needsPct: number | null; candidates: number; checkins: number; interventions: number; completeness: number | null; stages: number[] };
@@ -39,18 +39,25 @@ export default function Insight() {
     {d && <p className="t-meta" style={{ margin: "-8px 0 16px" }}>Periode {d.period} · {d.program}</p>}
 
     <section className="t-card t-section">
-      <div className="t-card-head"><div><h2>Perbandingan Program</h2></div></div>
-      {!d ? <Skeleton rows={5} height={28} /> : <div className="t-table-wrap"><table className="t-table t-compare-prog">
+      <div className="t-card-head"><div><h2>Perbandingan Program</h2></div>
+        {d && <DetailButton title="Perbandingan program — semua indikator"><div className="t-table-wrap"><table className="t-table t-compare-prog">
         <thead><tr><th>Program</th><th>Mustahik</th><th>Pendapatan bersih naik</th><th>Median perubahan</th><th>Monitoring tepat waktu</th><th>Berisiko</th><th>Kebutuhan dasar terpenuhi</th><th>Kandidat</th><th>Graduated</th></tr></thead>
-        <tbody>{d.programs.map((p) => <tr key={p.name} className={!all && filters.program === p.name ? "sel" : ""} onClick={() => setFilters({ ...filters, program: p.name })}>
-          <td><b>{p.name}</b><small>{p.active} aktif · {p.checkins} check-in periode</small></td>
-          <td>{p.total}</td>
-          <td className={rank(d.programs, "positivePct", p.positivePct)}><div className="t-mini"><i><span style={{ width: `${p.positivePct ?? 0}%` }} /></i>{pc(p.positivePct)}</div><small>n={p.measured}</small></td>
+        <tbody>{d.programs.map((p) => <tr key={p.name} style={{ cursor: "default" }}>
+          <td><b>{p.name}</b><small>{p.active} aktif · {p.checkins} check-in</small></td><td>{p.total}</td>
+          <td className={rank(d.programs, "positivePct", p.positivePct)}>{pc(p.positivePct)}<small>n={p.measured}</small></td>
           <td className={rank(d.programs, "netMedian", p.netMedian)}>{signed(p.netMedian)}</td>
           <td className={rank(d.programs, "monitoringPct", p.monitoringPct)}>{pc(p.monitoringPct)}</td>
           <td className={rank(d.programs, "riskPct", p.riskPct, true)}>{pc(p.riskPct)}</td>
           <td className={rank(d.programs, "needsPct", p.needsPct)}>{pc(p.needsPct)}</td>
-          <td>{p.candidates}</td><td>{p.graduated}</td></tr>)}</tbody></table></div>}
+          <td>{p.candidates}</td><td>{p.graduated}</td></tr>)}</tbody></table></div></DetailButton>}</div>
+      {!d ? <Skeleton rows={5} height={28} /> : <div className="t-table-wrap"><table className="t-table t-compare-prog">
+        <thead><tr><th>Program</th><th>Mustahik</th><th>Pendapatan naik</th><th>Monitoring</th><th>Berisiko</th></tr></thead>
+        <tbody>{d.programs.map((p) => <tr key={p.name} className={!all && filters.program === p.name ? "sel" : ""} onClick={() => setFilters({ ...filters, program: p.name })}>
+          <td><b>{p.name}</b></td>
+          <td>{p.total}</td>
+          <td className={rank(d.programs, "positivePct", p.positivePct)}><div className="t-mini"><i><span style={{ width: `${p.positivePct ?? 0}%` }} /></i>{pc(p.positivePct)}</div></td>
+          <td className={rank(d.programs, "monitoringPct", p.monitoringPct)}>{pc(p.monitoringPct)}</td>
+          <td className={rank(d.programs, "riskPct", p.riskPct, true)}>{pc(p.riskPct)}</td></tr>)}</tbody></table></div>}
     </section>
 
     <section className="t-card t-section">
@@ -77,15 +84,17 @@ export default function Insight() {
     </section>
 
     <section className="t-card t-section">
-      <div className="t-card-head"><div><h2>Petugas Lapangan</h2></div></div>
+      <div className="t-card-head"><div><h2>Petugas Lapangan</h2></div>
+        {d && d.officers.length > 0 && <DetailButton title="Petugas lapangan — rincian"><div className="t-table-wrap"><table className="t-table wrap-head">
+          <thead><tr><th>Petugas</th><th>Mustahik aktif</th><th>Monitoring tepat waktu</th><th>Kunjungan terlambat</th><th>Berisiko</th><th>Tugas aktif</th><th>Check-in periode</th><th>Kelengkapan data</th></tr></thead>
+          <tbody>{d.officers.map((o) => <tr key={o.name} style={{ cursor: "default" }}><td><b>{o.name}</b><small>{o.total} mustahik total</small></td><td>{o.active}</td><td>{pc(o.monitoringPct)}</td><td>{o.overdue}</td><td>{o.atRisk}</td>
+            <td>{o.openTasks}{o.lateTasks > 0 && <small style={{ color: "#B91C1C" }}>{o.lateTasks} lewat tenggat</small>}</td><td>{o.checkins}</td><td>{pc(o.completeness)}</td></tr>)}</tbody></table></div></DetailButton>}</div>
       {!d ? <Skeleton rows={4} /> : d.officers.length === 0 ? <p className="t-meta">Belum ada petugas pada program ini.</p> : <div className="t-table-wrap"><table className="t-table wrap-head">
-        <thead><tr><th>Petugas</th><th>Mustahik aktif</th><th>Monitoring tepat waktu</th><th>Kunjungan terlambat</th><th>Mustahik berisiko</th><th>Tugas aktif</th><th>Check-in periode</th><th>Kelengkapan data</th></tr></thead>
+        <thead><tr><th>Petugas</th><th>Mustahik aktif</th><th>Monitoring</th><th>Terlambat</th></tr></thead>
         <tbody>{d.officers.map((o) => <tr key={o.name} style={{ cursor: "default" }}>
-          <td><b>{o.name}</b><small>{o.total} mustahik total</small></td><td>{o.active}</td>
+          <td><b>{o.name}</b></td><td>{o.active}</td>
           <td><div className="t-mini"><i><span style={{ width: `${o.monitoringPct ?? 0}%`, background: (o.monitoringPct ?? 0) >= 80 ? "#10B981" : "#F59E0B" }} /></i>{pc(o.monitoringPct)}</div></td>
-          <td style={o.overdue ? { color: "#B91C1C", fontWeight: 600 } : undefined}>{o.overdue}</td><td>{o.atRisk}</td>
-          <td>{o.openTasks}{o.lateTasks > 0 && <small style={{ color: "#B91C1C" }}>{o.lateTasks} lewat tenggat</small>}</td>
-          <td>{o.checkins}</td><td>{pc(o.completeness)}</td></tr>)}</tbody></table></div>}
+          <td style={o.overdue ? { color: "#B91C1C", fontWeight: 600 } : undefined}>{o.overdue}</td></tr>)}</tbody></table></div>}
     </section>
 
     <div className="t-grid-2">

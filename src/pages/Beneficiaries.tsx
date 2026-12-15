@@ -76,15 +76,14 @@ export function BeneficiaryList({ filters: f, setFilters }: { filters: BenFilter
       <div className="t-table-wrap" style={{ marginTop: 14 }}>
         {loading ? <div style={{ padding: "0 20px" }}><Skeleton rows={8} height={26} /></div> : rows.length === 0 ? <Empty icon="search" title="Tidak ada mustahik yang cocok" text="Ubah kata kunci atau reset filter untuk melihat data lain." action={<button className="t-btn" onClick={() => setFilters({ ...DEFAULT_BEN_FILTERS })}>Reset filter</button>} /> :
         <table className="t-table">
-          <thead><tr><th>Mustahik</th><th>Program & Usaha</th><th>Petugas</th><th>Tahap</th><th>Monitoring</th><th>Risiko</th><th>Diperbarui</th></tr></thead>
+          <thead><tr><th>Mustahik</th><th>Program</th><th>Tahap</th><th className="col-opt">Monitoring</th><th>Risiko</th><th></th></tr></thead>
           <tbody>{paged.rows.map((b) => <tr key={b.id} onClick={() => nav.openBen(b.id)} tabIndex={0} onKeyDown={(e) => e.key === "Enter" && nav.openBen(b.id)}>
             <td><div className="t-person"><Avatar name={b.name} photo={b.photo} color={b.color} /><div><b>{b.name}</b><small>{b.id}</small></div></div></td>
-            <td title={b.businessType || ""}>{b.program}<small>{b.businessCategory || "-"}</small></td>
-            <td>{b.officer || "-"}</td>
-            <td><Badge tone={STAGE_TONE[b.stage || ""] || "gray"}>{b.stage || "-"}</Badge>{b.candidate && <small style={{ color: "#B45309", fontWeight: 600 }}>Kandidat graduasi</small>}</td>
-            <td><Badge tone={MON_TONE[b.monitoring || ""] || "gray"} dot={false}>{b.monitoring || "-"}</Badge><small>{b.checkin !== "-" ? `Terakhir ${b.checkin}` : "Belum ada check-in"}</small></td>
-            <td><span className="t-risk-dot" title={b.riskReason || ""}><i style={{ background: { Kritis: "#EF4444", Waspada: "#F59E0B", Perhatian: "#38BDF8", Aman: "#10B981" }[b.risk || "Aman"] }} />{b.risk || "-"}</span>{b.riskReason && <small className="clip" title={b.riskReason}>{b.riskReason}</small>}</td>
-            <td style={{ whiteSpace: "nowrap" }}>{b.updatedAt ? new Date(b.updatedAt.replace(" ", "T") + (b.updatedAt.includes("T") ? "" : "Z")).toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" }) : "-"}</td>
+            <td title={`${b.businessType || ""} · ${b.officer || ""}`}>{b.program}</td>
+            <td><Badge tone={STAGE_TONE[b.stage || ""] || "gray"}>{b.stage || "-"}</Badge></td>
+            <td className="col-opt"><Badge tone={MON_TONE[b.monitoring || ""] || "gray"} dot={false}>{b.monitoring || "-"}</Badge></td>
+            <td><span className="t-risk-dot" title={b.riskReason || ""}><i style={{ background: { Kritis: "#EF4444", Waspada: "#F59E0B", Perhatian: "#38BDF8", Aman: "#10B981" }[b.risk || "Aman"] }} />{b.risk || "-"}</span></td>
+            <td style={{ color: "#98A2B3", textAlign: "right" }}><Icon name="chevron" size={16} /></td>
           </tr>)}</tbody>
         </table>}
       </div>
