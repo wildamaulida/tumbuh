@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { downloadExcel } from "../exporters";
-import { Icon, useData, useApi, useNav, Badge, Skeleton, ErrorNote, STAGES, STAGE_COLOR, toast, DetailButton } from "../core";
+import { Icon, useData, useApi, useNav, Badge, Skeleton, ErrorNote, STAGES, STAGE_COLOR, toast, DetailButton, ProgramThumb } from "../core";
 
 type Prog = { name: string; total: number; active: number; graduated: number; positivePct: number | null; measured: number; netMedian: number | null; monitoringPct: number | null;
   riskPct: number | null; needsPct: number | null; candidates: number; checkins: number; interventions: number; completeness: number | null; stages: number[] };
@@ -53,7 +53,7 @@ export default function Insight() {
       {!d ? <Skeleton rows={5} height={28} /> : <div className="t-table-wrap"><table className="t-table t-compare-prog">
         <thead><tr><th>Program</th><th>Mustahik</th><th>Pendapatan naik</th><th>Monitoring</th><th>Berisiko</th></tr></thead>
         <tbody>{d.programs.map((p) => <tr key={p.name} className={!all && filters.program === p.name ? "sel" : ""} onClick={() => setFilters({ ...filters, program: p.name })}>
-          <td><b>{p.name}</b></td>
+          <td><div className="t-prog-cell"><ProgramThumb name={p.name} size={30} /><b>{p.name}</b></div></td>
           <td>{p.total}</td>
           <td className={rank(d.programs, "positivePct", p.positivePct)}><div className="t-mini"><i><span style={{ width: `${p.positivePct ?? 0}%` }} /></i>{pc(p.positivePct)}</div></td>
           <td className={rank(d.programs, "monitoringPct", p.monitoringPct)}>{pc(p.monitoringPct)}</td>

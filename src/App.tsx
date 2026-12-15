@@ -16,7 +16,7 @@ import QualityPage from "./pages/Quality";
 import NotificationsPage from "./pages/Notifications";
 import { AdminDashboard, ProgramsPage, ProgramDetailPage, IndicatorsPage, UsersPage, AuditPage, SettingsPage, loadPrefs, type Settings } from "./pages/Admin";
 import { NavContext, type Nav, type FollowupPreset, type BenFilters, DEFAULT_BEN_FILTERS, Toaster, Avatar } from "./core";
-import { Icon, Logo, type IconName, type Person, toPerson, todayIso, type Filters, DataContext, useData, useApi, StatusBadge, NotificationBell, umkmImage, ternakImage } from "./core";
+import { Icon, Logo, type IconName, type Person, toPerson, todayIso, type Filters, DataContext, useData, useApi, StatusBadge, NotificationBell, umkmImage, ternakImage, jahitImage, kebunImage } from "./core";
 
 
 
@@ -65,6 +65,7 @@ function LoginScreen({ onLogin }: { onLogin: (user: SessionUser) => void }) {
     <div className="login-screen">
       <section className="login-brand">
         <div className="login-brand-top"><Logo/><span className="secure-pill"><Icon name="shield" size={14}/> Platform monitoring terpercaya</span></div>
+        <div className="login-photos" aria-hidden="true">{([["Warung Tumbuh", umkmImage], ["Ternak Mandiri", ternakImage], ["Jahit Sejahtera", jahitImage], ["Kebun Produktif", kebunImage]] as const).map(([n, src]) => <figure key={n}><img src={src} alt="" /><figcaption>{n}</figcaption></figure>)}</div>
         <div className="login-story">
           <span className="eyebrow">GRADUATION INTELLIGENCE</span>
           <h1>Setiap bantuan memiliki perjalanan yang perlu dijaga.</h1>

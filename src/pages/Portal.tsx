@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
-import { Icon, type IconName, Logo, useData, useApi, Badge, Avatar, Skeleton, ErrorNote, Empty, Modal, LineChart, NotificationBell, STAGES, STAGE_TONE, rp, toast } from "../core";
+import { Icon, type IconName, Logo, useData, useApi, Badge, Avatar, Skeleton, ErrorNote, Empty, Modal, LineChart, NotificationBell, STAGES, STAGE_TONE, rp, toast, heroPhoto } from "../core";
 
 type Tab = "home" | "progress" | "history" | "profile" | "settings";
 const NAV: { id: Tab; label: string; icon: IconName }[] = [
@@ -95,7 +95,7 @@ function Home({ d, name, go, open }: { d: any; name: string; go: (t: Tab) => voi
   const late = next && next.getTime() < Date.now();
   const keys = d.comparison.filter((c: any) => ["revenue", "household_income", "savings"].includes(c.key));
   return <>
-    <section className="t-hero p-hero">
+    <section className="t-hero p-hero" style={heroPhoto(d.program)}>
       <div>
         <span className="eyebrow">PERJALANAN ANDA · {d.program.toUpperCase()}</span>
         <h1>{d.stage === "Graduated" ? `Selamat, ${name.split(" ")[0]}!` : `Halo, ${name.split(" ")[0]}. Usaha Anda terus bertumbuh.`}</h1>

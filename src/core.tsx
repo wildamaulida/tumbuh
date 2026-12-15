@@ -309,3 +309,21 @@ export function DetailButton({ title, children, label = "Rincian" }: { title: st
     {open && <Modal wide title={title} onClose={() => setOpen(false)}>{children}</Modal>}
   </>;
 }
+
+/** Foto per program: aset lokal; UMKM Berdaya memakai foto Unsplash (lisensi bebas pakai). */
+const PROGRAM_PHOTO: Record<string, string> = { ...programImages, "UMKM Berdaya": "https://images.unsplash.com/photo-1582607285869-08536f2fcb96?auto=format&fit=crop&q=70" };
+export function programPhoto(name?: string | null, w = 400): string | null {
+  const src = name ? PROGRAM_PHOTO[name] : undefined;
+  return !src ? null : src.startsWith("https://images.unsplash.com") ? `${src}&w=${w}` : src;
+}
+export function ProgramThumb({ name, size = 42 }: { name: string; size?: number }) {
+  const src = programPhoto(name, Math.round(size * 4));
+  const st = { width: Math.round(size * 1.35), height: size };
+  return src ? <img className="t-prog-thumb" src={src} alt="" loading="lazy" style={st} />
+    : <span className="t-prog-thumb ph" style={st}><Icon name="chart" size={Math.round(size * 0.45)} /></span>;
+}
+/** Latar foto bergradasi gelap untuk hero program. */
+export function heroPhoto(name?: string | null): React.CSSProperties | undefined {
+  const src = programPhoto(name, 1400);
+  return src ? { backgroundImage: `linear-gradient(90deg, rgba(8, 22, 52, .94) 0%, rgba(8, 22, 52, .78) 45%, rgba(8, 22, 52, .35) 100%), url(${src})`, backgroundSize: "cover", backgroundPosition: "center" } : undefined;
+}

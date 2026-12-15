@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { api, type SessionUser } from "../api";
 import { downloadExcel, downloadPdf } from "../exporters";
 import IntelligencePanel from "./Intelligence";
-import { Icon, useApi, useData, useNav, Badge, Skeleton, ErrorNote, Empty, StatCard, Modal, Confirm, LineChart, Avatar, toast, rp, fmtNum,
+import { Icon, useApi, useData, useNav, Badge, Skeleton, ErrorNote, Empty, StatCard, Modal, Confirm, LineChart, Avatar, toast, rp, fmtNum, ProgramThumb, heroPhoto,
   STAGE_COLOR, RISK_TONE, type Filters } from "../core";
 
 // ---------------- Tipe ----------------
@@ -85,7 +85,7 @@ function ProgramTable({ programs, title, onEdit }: { programs: Program[] | null;
     {!programs ? <Skeleton rows={5} height={28} /> : programs.length === 0 ? <Empty icon="chart" title="Belum ada program" /> : <div className="t-table-wrap"><table className="t-table wrap-head">
       <thead><tr><th>Program</th><th>Status</th><th>Mustahik</th><th>Serapan anggaran</th><th>Indeks</th><th></th></tr></thead>
       <tbody>{programs.map((p) => <tr key={p.id} onClick={() => nav.go("program/" + p.id)}>
-        <td><b>{p.name}</b><small>{p.period}</small></td>
+        <td><div className="t-prog-cell"><ProgramThumb name={p.name} /><div><b>{p.name}</b><small>{p.period}</small></div></div></td>
         <td><Badge tone={PROG_TONE[p.status] || "gray"}>{p.status}</Badge></td>
         <td>{p.total}</td>
         <td>{bar(p.usedPct, (p.usedPct ?? 0) >= 90 ? "#EF4444" : "#2563EB")}</td>
@@ -190,9 +190,9 @@ export function ProgramDetailPage({ id }: { id: string }) {
   const maxType = Math.max(1, ...d.budget.byType.map((b) => b.value));
   const sumN = (arr: { n: number }[]) => Math.max(1, arr.reduce((a, x) => a + x.n, 0));
   return <>
-    <div className="t-page-head"><div>
+    <div className="t-prog-hero" style={heroPhoto(p.name)}><div>
       <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}><h1>{p.name}</h1><Badge tone={PROG_TONE[p.status] || "gray"}>{p.status}</Badge></div>
-      <p>{p.period} · {fmtD(p.start)} – {fmtD(p.end)} · Manager {p.manager} · {p.interventionTypes.join(", ")}</p></div>
+      <p title={p.interventionTypes.join(", ")}>{fmtD(p.start)} – {fmtD(p.end)} · Manager {p.manager}</p></div>
       <div className="t-actions">
         <button className="t-btn" onClick={() => nav.listBen({ program: p.name })}><Icon name="users" size={16} /> Lihat mustahik</button>
         <button className="t-btn" onClick={() => { setFilters({ ...filters, program: p.name }); nav.go("reports"); }}><Icon name="report" size={16} /> Laporan dampak</button>
