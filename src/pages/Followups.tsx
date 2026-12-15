@@ -44,7 +44,7 @@ export default function Followups() {
   const avg = durations.length ? Math.round(durations.reduce((a, b) => a + b, 0) / durations.length) : null;
 
   return <>
-    <div className="t-page-head"><div><h1>Follow-up Management</h1><p>Setiap peringatan dan permintaan mustahik ditindaklanjuti oleh petugas, lalu ditinjau manajer sebelum dinyatakan selesai.</p></div>
+    <div className="t-page-head"><div><h1>Follow-up Management</h1></div>
       {isMgr && <div className="t-actions"><button className="t-btn t-btn-primary" onClick={() => nav.followup()}><Icon name="plus" size={16} /> Buat Tindak Lanjut</button></div>}</div>
     {error && <ErrorNote text={error} />}
 
@@ -129,7 +129,6 @@ function TaskModal({ t, isMgr, officers, close }: { t: Task; isMgr: boolean; off
       <label className="t-field">Prioritas<select className="t-select" value={priority} onChange={(e) => setPriority(e.target.value)}><option>Tinggi</option><option>Sedang</option><option>Rendah</option></select></label>
     </div>}
     {isMgr && t.status === "NEEDS REVIEW" && <label className="t-field">Catatan keputusan<textarea className="t-textarea" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Wajib diisi bila dikembalikan (min. 5 karakter); opsional bila disetujui." /></label>}
-    {!isMgr && <p className="t-meta">Hanya manajer program yang dapat mengubah atau menyetujui tugas.</p>}
     {err && <ErrorNote text={err} />}
   </Modal>;
 }

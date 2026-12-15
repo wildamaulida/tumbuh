@@ -33,7 +33,7 @@ export default function Reports() {
   const maxStage = d ? Math.max(1, ...d.stages.flatMap((s) => [s.start, s.end])) : 1;
 
   return <>
-    <div className="t-page-head"><div><h1>Impact Reports</h1><p>Laporan dampak agregat untuk pengurus, muzaki, dan mitra. Tanpa identitas mustahik — siap dibagikan.</p></div>
+    <div className="t-page-head"><div><h1>Impact Reports</h1></div>
       <div className="t-actions">
         <select className="t-select" aria-label="Program" value={filters.program} onChange={(e) => setFilters({ ...filters, program: e.target.value })}><option>Semua Program</option>{programNames.map((p) => <option key={p}>{p}</option>)}</select>
         <select className="t-select" aria-label="Periode" value={months} onChange={(e) => setMonths(Number(e.target.value))}><option value={3}>3 bulan terakhir</option><option value={6}>6 bulan terakhir</option><option value={12}>12 bulan terakhir</option></select>
@@ -51,7 +51,7 @@ export default function Reports() {
       : d.headline.map((h, i) => <StatCard key={h.label} label={h.label} value={h.value} note={h.note} icon={(["users", "trend", "chart", "home", "award"] as const)[i]} tone={["blue", "green", "blue", "amber", "green"][i]} />)}</div>
 
     <section className="t-card t-section">
-      <div className="t-card-head"><div><h2>Outcome Ekonomi</h2><p>Median nilai baseline dibanding data terbaru per mustahik{d ? ` · n = jumlah mustahik dengan kedua angka` : ""}</p></div></div>
+      <div className="t-card-head"><div><h2>Outcome Ekonomi</h2></div></div>
       {!d ? <Skeleton rows={6} height={26} /> : <div className="t-table-wrap"><table className="t-table wrap-head">
         <thead><tr><th>Indikator</th><th>Baseline (median)</th><th>Terbaru (median)</th><th>Perubahan</th><th>Mustahik membaik</th><th>n</th></tr></thead>
         <tbody>{d.outcomes.map((o) => {
@@ -66,7 +66,7 @@ export default function Reports() {
 
     <div className="t-grid-2 t-section">
       <section className="t-card">
-        <div className="t-card-head"><div><h2>Kebutuhan Dasar Rumah Tangga</h2><p>Baseline dibanding kunjungan terakhir{d ? ` · n=${d.needsN}` : ""}</p></div></div>
+        <div className="t-card-head"><div><h2>Kebutuhan Dasar Rumah Tangga</h2></div></div>
         {!d ? <Skeleton rows={3} /> : d.needsN === 0 ? <p className="t-meta">Belum ada data.</p> : <>
           {(["baseline", "latest"] as const).map((k) => <div key={k} className="t-hbar t-hbar-stack"><span>{k === "baseline" ? "Baseline" : "Terbaru"}</span>
             <div className="t-sbar">{d.needs.map((n) => n[k] > 0 && <span key={n.label} style={{ width: `${n[k]}%`, background: NEED_COLOR[n.label] }} title={`${n.label}: ${n[k]}%`}>{n[k] >= 10 ? `${n[k]}%` : ""}</span>)}</div></div>)}
@@ -74,7 +74,7 @@ export default function Reports() {
         </>}
       </section>
       <section className="t-card">
-        <div className="t-card-head"><div><h2>Pergerakan Tahap Pertumbuhan</h2><p>Jumlah mustahik di awal dan akhir periode</p></div>
+        <div className="t-card-head"><div><h2>Pergerakan Tahap Pertumbuhan</h2></div>
           <div className="t-legend"><span><i style={{ background: "#CBD5E1" }} />Awal</span><span><i style={{ background: "#2563EB" }} />Akhir</span></div></div>
         {!d ? <Skeleton rows={5} /> : <div className="t-pairs">{d.stages.map((s) => <div key={s.stage} className="t-pair">
           <span>{s.stage}</span>
@@ -85,7 +85,7 @@ export default function Reports() {
 
     <div className="t-grid-2 t-section">
       <section className="t-card">
-        <div className="t-card-head"><div><h2>Aktivitas Pendampingan</h2><p>Kegiatan yang tercatat dalam periode</p></div></div>
+        <div className="t-card-head"><div><h2>Aktivitas Pendampingan</h2></div></div>
         {!d ? <Skeleton rows={4} /> : <div className="t-activity-grid">
           {[["Mustahik baru", d.activity.registered, "person"], ["Asesmen baseline", d.activity.baselines, "clipboard"], ["Kunjungan check-in", d.activity.checkins, "calendar"],
             ["Intervensi", d.activity.interventions, "trend"], ["Tindak lanjut selesai", d.activity.followupsDone, "check"], ["Kenaikan tahap", d.activity.stageUps, "chart"]].map(([l, n, ic]) =>
@@ -94,13 +94,13 @@ export default function Reports() {
         {d && d.activity.interventionTypes.length > 0 && <p className="t-meta" style={{ marginTop: 12 }}>Intervensi: {d.activity.interventionTypes.map((i) => `${i.type} ${i.n}`).join(" · ")}</p>}
       </section>
       <section className="t-card">
-        <div className="t-card-head"><div><h2>Metodologi &amp; Batasan</h2><p>Agar pembaca menafsirkan angka dengan tepat</p></div></div>
+        <div className="t-card-head"><div><h2>Metodologi &amp; Batasan</h2></div></div>
         <ul className="t-method">{(d?.method ?? []).map((m) => <li key={m}>{m}</li>)}</ul>
       </section>
     </div>
 
     {d && d.programs.length > 1 && <section className="t-card t-section">
-      <div className="t-card-head"><div><h2>Ringkasan per Program</h2><p>Kondisi terkini setiap program dalam laporan</p></div></div>
+      <div className="t-card-head"><div><h2>Ringkasan per Program</h2></div></div>
       <div className="t-table-wrap"><table className="t-table wrap-head">
         <thead><tr><th>Program</th><th>Mustahik</th><th>Aktif</th><th>Graduated</th><th>Pendapatan naik</th><th>Median perubahan</th><th>Kebutuhan dasar terpenuhi</th><th>Monitoring tepat waktu</th></tr></thead>
         <tbody>{d.programs.map((p) => <tr key={p.name} onClick={() => setFilters({ ...filters, program: p.name })}>

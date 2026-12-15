@@ -53,7 +53,7 @@ export function AdminDashboard() {
   const total = (programs || []).reduce((a, p) => a + p.total, 0);
 
   return <>
-    <div className="t-page-head"><div><h1>Selamat datang, {user?.name?.split(" ")[0]}</h1><p>Kelola program, indikator, pengguna, dan kualitas data institusi. {attention.length ? `${attention.length} hal perlu ditinjau.` : "Tidak ada hal mendesak."}</p></div>
+    <div className="t-page-head"><div><h1>Selamat datang, {user?.name?.split(" ")[0]}</h1></div>
       <div className="t-actions"><button className="t-btn t-btn-primary" onClick={() => nav.go("programs/new")}><Icon name="plus" size={16} /> Program baru</button></div></div>
     <div className="t-stats t-section">
       <StatCard label="Program aktif" value={programs ? programs.filter((p) => p.status === "Aktif").length : "–"} note={programs ? `${programs.length} program terdaftar` : ""} icon="chart" onClick={() => nav.go("programs")} />
@@ -63,12 +63,12 @@ export function AdminDashboard() {
     </div>
     <div className="t-grid-2 t-section">
       <section className="t-card">
-        <div className="t-card-head"><div><h2>Perlu Ditinjau</h2><p>Konfigurasi dan data yang memerlukan tindakan admin</p></div></div>
+        <div className="t-card-head"><div><h2>Perlu Ditinjau</h2></div></div>
         {!users ? <Skeleton rows={4} /> : attention.length === 0 ? <Empty icon="check" title="Semua beres" text="Tidak ada konfigurasi yang perlu ditinjau." />
           : attention.map((a, i) => <button key={i} className="t-list-row" onClick={a.go}><span className={"t-" + a.tone}><Icon name={a.icon} size={16} /></span><div><b>{a.title}</b><p>{a.text}</p></div><Icon name="chevron" size={15} /></button>)}
       </section>
       <section className="t-card">
-        <div className="t-card-head"><div><h2>Aktivitas Sistem Terbaru</h2><p>Jejak audit perubahan penting</p></div><button className="t-btn t-btn-sm" onClick={() => nav.go("audit")}>Audit log</button></div>
+        <div className="t-card-head"><div><h2>Aktivitas Sistem Terbaru</h2></div><button className="t-btn t-btn-sm" onClick={() => nav.go("audit")}>Audit log</button></div>
         {!audit ? <Skeleton rows={6} /> : audit.rows.slice(0, 7).map((r) => <div key={r.id} className="t-list-row"><Avatar name={r.actor} size={32} /><div><b>{r.actor} · <span style={{ fontWeight: 500 }}>{r.action}</span></b><p>{r.target}</p></div><em>{r.when}</em></div>)}
       </section>
     </div>
@@ -81,7 +81,7 @@ export function AdminDashboard() {
 function ProgramTable({ programs, title, onEdit }: { programs: Program[] | null; title: string; onEdit?: (p: Program) => void }) {
   const nav = useNav();
   return <section className="t-card t-section">
-    <div className="t-card-head"><div><h2>{title}</h2><p>Setiap program dihitung dari mustahiknya sendiri · klik baris untuk detail</p></div></div>
+    <div className="t-card-head"><div><h2>{title}</h2></div></div>
     {!programs ? <Skeleton rows={5} height={28} /> : programs.length === 0 ? <Empty icon="chart" title="Belum ada program" /> : <div className="t-table-wrap"><table className="t-table wrap-head">
       <thead><tr><th>Program</th><th>Status</th><th>Periode</th><th>Mustahik</th><th>Serapan anggaran</th><th>Monitoring tepat waktu</th><th>Pendapatan naik</th><th>Indeks indikator</th>{onEdit && <th></th>}</tr></thead>
       <tbody>{programs.map((p) => <tr key={p.id} onClick={() => nav.go("program/" + p.id)}>
@@ -108,7 +108,7 @@ export function ProgramsPage({ startNew = false }: { startNew?: boolean }) {
   const sum = (k: "budget" | "used") => (programs || []).reduce((a, p) => a + (p[k] || 0), 0);
   useEffect(() => { if (startNew && admin) setEdit("new"); }, [startNew, version]);
   return <>
-    <div className="t-page-head"><div><h1>Program Management</h1><p>Program, periode, anggaran, jenis intervensi, penanggung jawab, dan kinerja setiap program.{admin ? "" : " Perubahan program dilakukan oleh admin institusi."}</p></div>
+    <div className="t-page-head"><div><h1>Program Management</h1></div>
       {admin && <div className="t-actions"><button className="t-btn t-btn-primary" onClick={() => setEdit("new")}><Icon name="plus" size={16} /> Program baru</button></div>}</div>
     {error && <ErrorNote text={error} />}
     <div className="t-stats t-section">
@@ -210,31 +210,31 @@ export function ProgramDetailPage({ id }: { id: string }) {
     </div>
     <div className="t-grid-2 t-section">
       <section className="t-card">
-        <div className="t-card-head"><div><h2>Tren Kinerja</h2><p>% mustahik aktif dengan pendapatan bersih di atas baseline, per akhir bulan</p></div></div>
+        <div className="t-card-head"><div><h2>Tren Kinerja</h2></div></div>
         <LineChart height={200} points={d.trend.map((t) => ({ label: t.label, value: t.positive, n: t.n }))} format={(v) => String(Math.round(v))} unit="%" color="#10B981" />
       </section>
       <section className="t-card">
-        <div className="t-card-head"><div><h2>Kelengkapan Monitoring</h2><p>% mustahik jatuh tempo yang dikunjungi ≤ 30 hari, per akhir bulan</p></div></div>
+        <div className="t-card-head"><div><h2>Kelengkapan Monitoring</h2></div></div>
         <LineChart height={200} points={d.trend.map((t) => ({ label: t.label, value: t.monitoring, n: t.n }))} format={(v) => String(Math.round(v))} unit="%" color="#2563EB" />
       </section>
     </div>
     <div className="t-grid-3 t-section">
-      <section className="t-card"><div className="t-card-head"><div><h2>Tahap Pertumbuhan</h2><p>Sebaran mustahik</p></div></div>
+      <section className="t-card"><div className="t-card-head"><div><h2>Tahap Pertumbuhan</h2></div></div>
         {d.stages.map((x) => <div key={x.stage} className="t-hbar"><span>{x.stage}</span><i><span style={{ width: `${(x.n / sumN(d.stages)) * 100}%`, background: STAGE_COLOR[x.stage] }} /></i><b>{x.n}</b></div>)}</section>
-      <section className="t-card"><div className="t-card-head"><div><h2>Risiko</h2><p>Mustahik aktif per tingkat</p></div></div>
+      <section className="t-card"><div className="t-card-head"><div><h2>Risiko</h2></div></div>
         {d.risks.map((x) => <div key={x.risk} className="t-hbar"><span><Badge tone={RISK_TONE[x.risk]}>{x.risk}</Badge></span><i><span style={{ width: `${(x.n / sumN(d.risks)) * 100}%`, background: RISK_COLOR[x.risk] }} /></i><b>{x.n}</b></div>)}</section>
-      <section className="t-card"><div className="t-card-head"><div><h2>Status Monitoring</h2><p>Jadwal kunjungan saat ini</p></div></div>
+      <section className="t-card"><div className="t-card-head"><div><h2>Status Monitoring</h2></div></div>
         {d.monitoring.map((x) => <div key={x.status} className="t-hbar"><span>{x.status}</span><i><span style={{ width: `${(x.n / sumN(d.monitoring)) * 100}%`, background: MON_COLOR[x.status] }} /></i><b>{x.n}</b></div>)}</section>
     </div>
     <div className="t-grid-2 t-section">
       <section className="t-card">
-        <div className="t-card-head"><div><h2>Pemanfaatan Anggaran</h2><p>Dari nilai intervensi tercatat · rata-rata {rp(d.budget.perBeneficiary, true)} per mustahik</p></div></div>
+        <div className="t-card-head"><div><h2>Pemanfaatan Anggaran</h2></div></div>
         <div className="t-budget"><div><span>Tersalurkan</span><b>{rp(d.budget.used)}</b></div><div><span>Alokasi</span><b>{rp(d.budget.total)}</b></div><div><span>Sisa</span><b>{d.budget.total == null ? "–" : rp(Math.max(0, d.budget.total - d.budget.used))}</b></div></div>
         <div className="t-sbar" style={{ margin: "12px 0 16px" }}><span style={{ width: `${Math.min(100, p.usedPct ?? 0)}%`, background: (p.usedPct ?? 0) >= 90 ? "#EF4444" : "#2563EB" }}>{pc(p.usedPct)}</span></div>
         {d.budget.byType.length === 0 ? <p className="t-meta">Belum ada intervensi bernilai.</p> : d.budget.byType.map((b) => <div key={b.type} className="t-hbar"><span>{b.type}<small>{b.n} intervensi</small></span><i><span style={{ width: `${(b.value / maxType) * 100}%`, background: "#2563EB" }} /></i><b style={{ minWidth: 70 }}>{rp(b.value, true)}</b></div>)}
       </section>
       <section className="t-card">
-        <div className="t-card-head"><div><h2>Petugas Lapangan</h2><p>{d.officers.length} petugas mendampingi program ini</p></div></div>
+        <div className="t-card-head"><div><h2>Petugas Lapangan</h2></div></div>
         {d.officers.length === 0 ? <p className="t-meta">Belum ada petugas.</p> : <div className="t-table-wrap"><table className="t-table"><thead><tr><th>Petugas</th><th>Aktif</th><th>Monitoring</th><th>Berisiko</th></tr></thead>
           <tbody>{d.officers.map((o) => <tr key={o.name} style={{ cursor: "default" }}><td><b>{o.name}</b></td><td>{o.active}</td><td>{bar(o.monitoringPct, (o.monitoringPct ?? 0) >= 80 ? "#10B981" : "#F59E0B")}</td><td>{o.atRisk}</td></tr>)}</tbody></table></div>}
       </section>
@@ -248,7 +248,7 @@ function IndicatorScoreCard({ scores }: { scores: { index: number | null; weight
   const nav = useNav();
   const used = scores.items.filter((i) => i.score != null && i.weight > 0);
   return <section className="t-card t-section">
-    <div className="t-card-head"><div><h2>Indeks Indikator Program</h2><p>Rata-rata berbobot dari indikator aktif · skor indikator = % mustahik aktif yang mencapai target metode skornya</p></div>
+    <div className="t-card-head"><div><h2>Indeks Indikator Program</h2></div>
       <button className="t-btn t-btn-sm" onClick={() => nav.go("indicators")}>Indicator Settings</button></div>
     <div className="t-index">
       <div className="t-index-ring" style={{ background: `conic-gradient(#2563EB 0 ${scores.index ?? 0}%, #E8EDF5 ${scores.index ?? 0}% 100%)` }}><div><strong>{scores.index ?? "–"}</strong><span>dari 100</span></div></div>
@@ -274,19 +274,12 @@ export function IndicatorsPage() {
   const rows = (d?.rows || []).filter((r) => status === "Semua" || r.status === status);
   const activeWeight = (d?.rows || []).filter((r) => r.status === "Aktif").reduce((a, r) => a + (r.weight || 0), 0);
   return <>
-    <div className="t-page-head"><div><h1>Indicator Settings</h1><p>Kerangka pengukuran yang dapat dikonfigurasi: kategori, tipe data, satuan, frekuensi, metode skor, bobot, dan rentang nilai.</p></div>
+    <div className="t-page-head"><div><h1>Indicator Settings</h1></div>
       {admin && <div className="t-actions"><button className="t-btn t-btn-primary" onClick={() => setEdit("new")}><Icon name="plus" size={16} /> Indikator baru</button></div>}</div>
     {error && <ErrorNote text={error} />}
-    <section className="t-card t-section t-explain">
-      <div><h2>Bagaimana indikator memengaruhi asesmen?</h2>
-        <ol>
-          <li><b>Hanya indikator berstatus Aktif</b> yang dihitung. Indikator baru masuk sebagai Draft atau Menunggu Validasi dan baru dipakai setelah divalidasi admin.</li>
-          <li><b>Skor indikator</b> = % mustahik aktif yang mencapai target sesuai metode skor (naik/turun dari baseline, kategori target, atau dalam rentang min–maks).</li>
-          <li><b>Indeks Indikator Program</b> = rata-rata skor berbobot. Bobot dinormalisasi otomatis, jadi total tidak harus 100. Indeks tampil di setiap halaman detail program.</li>
-          <li>Indikator yang belum terhubung ke formulir check-in/baseline tetap tercatat sebagai kerangka, tetapi belum memberi skor.</li>
-          <li><b>Rekomendasi graduasi</b> memakai 5 kriteria tetap yang ditampilkan di Graduation Status; keputusan akhir selalu oleh manajer.</li>
-        </ol></div>
-      <div className="t-index-ring big" style={{ background: `conic-gradient(#2563EB 0 ${d?.scores.index ?? 0}%, #E8EDF5 ${d?.scores.index ?? 0}% 100%)` }}><div><strong>{d?.scores.index ?? "–"}</strong><span>Indeks institusi</span></div></div>
+    <section className="t-card t-section t-index-strip">
+      <div className="t-index-ring" style={{ background: `conic-gradient(#2563EB 0 ${d?.scores.index ?? 0}%, #E8EDF5 ${d?.scores.index ?? 0}% 100%)` }}><div><strong>{d?.scores.index ?? "–"}</strong></div></div>
+      <div><b>Indeks institusi</b><span className="t-muted">Rata-rata berbobot indikator aktif</span></div>
     </section>
     <div className="t-toolbar t-section">
       <div className="t-chips">{["Semua", ...(d?.statuses || [])].map((s) => <button key={s} className={status === s ? "active" : ""} onClick={() => setStatus(s)}>{s} <em>{s === "Semua" ? d?.rows.length ?? 0 : (d?.rows || []).filter((r) => r.status === s).length}</em></button>)}</div>
@@ -296,16 +289,14 @@ export function IndicatorsPage() {
       const list = rows.filter((r) => r.category === cat);
       if (!list.length) return null;
       return <section key={cat} className="t-card t-section">
-        <div className="t-card-head"><div><h2><Icon name={CAT_ICON[cat] || "chart"} size={17} /> {cat}</h2><p>{list.length} indikator · {list.filter((r) => r.status === "Aktif").length} aktif</p></div></div>
+        <div className="t-card-head"><div><h2><Icon name={CAT_ICON[cat] || "chart"} size={17} /> {cat}</h2></div></div>
         <div className="t-table-wrap"><table className="t-table wrap-head">
-          <thead><tr><th>Indikator</th><th>Tipe & satuan</th><th>Frekuensi</th><th>Metode skor</th><th>Bobot</th><th>Rentang</th><th>Sumber data</th><th>Skor saat ini</th><th>Status</th>{admin && <th></th>}</tr></thead>
+          <thead><tr><th>Indikator</th><th>Metode skor</th><th>Bobot</th><th>Skor</th><th>Status</th>{admin && <th></th>}</tr></thead>
           <tbody>{list.map((i) => { const sc = scoreOf.get(i.id); return <tr key={i.id} style={{ cursor: admin ? "pointer" : "default" }} onClick={() => admin && setEdit(i)}>
-            <td className="wrap" style={{ minWidth: 200 }}><b>{i.name}</b><small>{i.description || "–"}</small></td>
-            <td>{i.data_type || "–"}<small>{i.unit}</small></td><td>{i.frequency}</td><td className="wrap">{i.scoring || "–"}</td><td><b>{i.weight ?? 0}</b></td>
-            <td>{i.min_value == null && i.max_value == null ? "–" : `${i.min_value ?? "…"} – ${i.max_value ?? "…"}`}</td>
-            <td className="wrap">{i.metric_key ? d.metrics[i.metric_key] : <span className="t-meta">Belum terhubung</span>}</td>
-            <td>{sc?.score != null ? bar(sc.score) : <small className="t-meta">{sc?.note || "–"}</small>}</td>
-            <td><Badge tone={IND_TONE[i.status]}>{i.status}</Badge><small>{i.updated_by ? `${i.updated_by}` : ""}</small></td>
+            <td className="wrap" style={{ minWidth: 220 }} title={i.description || ""}><b>{i.name}</b><small>{i.frequency}{i.unit ? ` · ${i.unit}` : ""}</small></td>
+            <td className="wrap">{i.scoring || "–"}</td><td><b>{i.weight ?? 0}</b></td>
+            <td>{sc?.score != null ? bar(sc.score) : <span className="t-meta" title={sc?.note || ""}>–</span>}</td>
+            <td><Badge tone={IND_TONE[i.status]}>{i.status}</Badge></td>
             {admin && <td onClick={(e) => e.stopPropagation()} style={{ textAlign: "right" }}>
               {i.status === "Menunggu Validasi" && <button className="t-btn t-btn-sm t-btn-primary" onClick={() => quick(i, "Aktif")}>Validasi</button>}
               {i.status === "Aktif" && <button className="t-btn t-btn-sm" onClick={() => quick(i, "Nonaktif")}>Nonaktifkan</button>}
@@ -366,10 +357,10 @@ export function UsersPage() {
   const doReset = async () => { if (!reset) return; setBusy(true); try { const r = await api<{ temporary: string }>(`/api/users/${reset.id}/reset-password`, { method: "POST" }); setTemp(r.temporary); } catch (e: any) { toast(e.message, "error"); setReset(null); } finally { setBusy(false); } };
   const stranded = (users || []).filter((u) => u.role === "field" && u.status !== "Aktif" && u.assigned > 0);
   return <>
-    <div className="t-page-head"><div><h1>User Management</h1><p>Kelola akun staf, peran, akses program, dan pengalihan mustahik antar petugas.</p></div>
+    <div className="t-page-head"><div><h1>User Management</h1></div>
       <div className="t-actions"><button className="t-btn t-btn-primary" onClick={() => setEdit("new")}><Icon name="plus" size={16} /> Pengguna baru</button></div></div>
     {error && <ErrorNote text={error} />}
-    {stranded.map((u) => <div key={u.id} className="t-info warn t-section"><Icon name="alert" size={16} /><span><b>{u.name}</b> berstatus nonaktif tetapi masih tercatat mendampingi {u.assigned} mustahik. Monitoring mereka tidak akan berjalan.</span>
+    {stranded.map((u) => <div key={u.id} className="t-info warn t-section"><Icon name="alert" size={16} /><span><b>{u.name}</b> nonaktif · {u.assigned} mustahik belum dialihkan</span>
       <button className="t-btn t-btn-sm t-btn-primary" style={{ marginLeft: "auto" }} onClick={() => setMove(u)}>Alihkan mustahik</button></div>)}
     <div className="t-stats t-section">
       {(["manager", "admin", "field"] as const).map((r) => <StatCard key={r} label={ROLE_LABEL[r]} value={users ? users.filter((u) => u.role === r && u.status === "Aktif").length : "–"} note={users ? `${users.filter((u) => u.role === r && u.status !== "Aktif").length} nonaktif` : ""} icon={r === "field" ? "clipboard" : r === "admin" ? "settings" : "chart"} tone={ROLE_TONE[r]} active={role === ROLE_LABEL[r]} onClick={() => setRole(role === ROLE_LABEL[r] ? "Semua Peran" : ROLE_LABEL[r])} />)}
@@ -401,7 +392,7 @@ export function UsersPage() {
     {move && <ReassignModal from={move} users={users || []} close={() => setMove(null)} />}
     {reset && (temp ? <Modal title="Kata sandi sementara" subtitle={`Untuk ${reset.name}`} onClose={() => { setReset(null); setTemp(null); }}
         footer={<button className="t-btn t-btn-primary" onClick={() => { setReset(null); setTemp(null); }}>Selesai</button>}>
-        <div className="t-info"><Icon name="shield" size={16} /><span>Sampaikan kata sandi ini langsung ke pengguna. Kata sandi hanya ditampilkan sekali dan sebaiknya segera diganti melalui menu Pengaturan.</span></div>
+        <p className="t-muted">Hanya ditampilkan sekali.</p>
         <div className="t-temp-pw"><code>{temp}</code><button className="t-btn t-btn-sm" onClick={() => navigator.clipboard?.writeText(temp).then(() => toast("Disalin."))}>Salin</button></div>
       </Modal>
       : <Confirm title={`Reset kata sandi ${reset.name}?`} text="Kata sandi lama langsung tidak berlaku. Sistem membuat kata sandi sementara yang hanya ditampilkan sekali." confirmLabel="Reset kata sandi" danger busy={busy} onConfirm={doReset} onClose={() => setReset(null)} />)}
@@ -474,7 +465,7 @@ export function AuditPage() {
   const exp = async (k: "pdf" | "xlsx") => { setBusy(k); try { if (k === "pdf") await downloadPdf("audit"); else await downloadExcel("audit"); toast("Audit log diekspor."); } catch (e: any) { toast(e.message, "error"); } finally { setBusy(""); } };
   const filtered = Object.values(f).some(Boolean);
   return <>
-    <div className="t-page-head"><div><h1>Audit Log</h1><p>Jejak permanen aktivitas dan perubahan penting. Log tidak dapat diubah atau dihapus dari aplikasi.</p></div>
+    <div className="t-page-head"><div><h1>Audit Log</h1></div>
       <div className="t-actions"><button className="t-btn" disabled={!!busy} onClick={() => exp("xlsx")}><Icon name="report" size={16} /> {busy === "xlsx" ? "Menyiapkan..." : "Excel"}</button><button className="t-btn" disabled={!!busy} onClick={() => exp("pdf")}><Icon name="download" size={16} /> {busy === "pdf" ? "Menyiapkan..." : "PDF"}</button></div></div>
     {error && <ErrorNote text={error} />}
     <section className="t-card">
@@ -483,15 +474,15 @@ export function AuditPage() {
         <select className="t-select" value={f.actor} onChange={(e) => set("actor", e.target.value)}><option value="">Semua pengguna</option>{(d?.actors || []).map((a) => <option key={a}>{a}</option>)}</select>
         <select className="t-select" value={f.action} onChange={(e) => set("action", e.target.value)}><option value="">Semua aktivitas</option>{(d?.actions || []).map((a) => <option key={a}>{a}</option>)}</select>
         <select className="t-select" value={f.status} onChange={(e) => set("status", e.target.value)}><option value="">Semua status</option><option>Berhasil</option><option>Review</option><option>Gagal</option></select>
-        <label className="t-date"><span>Dari</span><input type="date" className="t-input" value={f.from} onChange={(e) => set("from", e.target.value)} /></label>
-        <label className="t-date"><span>Sampai</span><input type="date" className="t-input" value={f.to} onChange={(e) => set("to", e.target.value)} /></label>
+        <label className="t-date-field"><span>Dari</span><input type="date" className="t-input" value={f.from} onChange={(e) => set("from", e.target.value)} /></label>
+        <label className="t-date-field"><span>s.d.</span><input type="date" className="t-input" value={f.to} onChange={(e) => set("to", e.target.value)} /></label>
         {filtered && <button className="t-btn t-btn-ghost" onClick={() => { setF({ q: "", actor: "", action: "", status: "", from: "", to: "" }); setPage(1); }}>Reset filter</button>}
       </div>
       {!d ? <Skeleton rows={8} /> : d.rows.length === 0 ? <Empty icon="shield" title="Tidak ada aktivitas" text="Coba ubah filter pencarian." /> : <>
         <div className="t-table-wrap" style={{ opacity: loading ? 0.6 : 1 }}><table className="t-table">
           <thead><tr><th>Waktu</th><th>Pengguna</th><th>Aktivitas</th><th>Data terdampak</th><th>Status</th></tr></thead>
           <tbody>{d.rows.map((r) => <tr key={r.id} style={{ cursor: "default" }}>
-            <td>{r.when}<small>{new Date(r.iso).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" })}</small></td>
+            <td title={new Date(r.iso).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" })}>{r.when}</td>
             <td><div style={{ display: "flex", gap: 8, alignItems: "center" }}><Avatar name={r.actor} size={28} /><b>{r.actor}</b></div></td>
             <td>{r.action}</td><td className="wrap" style={{ maxWidth: 380 }}>{r.target}</td>
             <td><Badge tone={r.status === "Berhasil" ? "green" : r.status === "Review" ? "amber" : "red"}>{r.status}</Badge></td></tr>)}</tbody></table></div>
@@ -524,10 +515,10 @@ export function SettingsPage({ beneficiary = false, settings, onSettings }: { be
   const saveInst = (e: React.FormEvent) => { e.preventDefault(); if (!inst) return; run("inst", async () => { const r = await api<Settings>("/api/settings", { method: "PATCH", body: inst }); onSettings?.(r); setInst(r); toast("Pengaturan institusi disimpan."); }); };
   const sI = (k: keyof Settings, v: string) => setInst((x) => (x ? { ...x, [k]: v } : x));
   return <>
-    {!beneficiary && <div className="t-page-head"><div><h1>Settings</h1><p>{admin ? "Profil institusi, akun Anda, keamanan, dan preferensi tampilan." : "Akun Anda, keamanan, dan preferensi tampilan."}</p></div></div>}
+    {!beneficiary && <div className="t-page-head"><div><h1>Settings</h1></div></div>}
     <div className="t-settings">
       {!beneficiary && inst && <section className="t-card t-settings-wide">
-        <div className="t-card-head"><div><h2>Profil Institusi</h2><p>{admin ? "Tampil di sidebar, kop laporan PDF, dan footer laporan." : "Dikelola oleh admin institusi."}</p></div></div>
+        <div className="t-card-head"><div><h2>Profil Institusi</h2></div></div>
         <form onSubmit={saveInst} className="t-form">
           <div className="t-grid-3">
             <label className="t-field">Nama institusi<input className="t-input" value={inst.institution} disabled={!admin} onChange={(e) => sI("institution", e.target.value)} required minLength={3} /></label>
@@ -540,26 +531,26 @@ export function SettingsPage({ beneficiary = false, settings, onSettings }: { be
           {admin && <div><button className="t-btn t-btn-primary" disabled={busy === "inst"}>{busy === "inst" ? "Menyimpan..." : "Simpan pengaturan institusi"}</button></div>}
         </form>
       </section>}
-      {!beneficiary && <section className="t-card"><div className="t-card-head"><div><h2>Profil Anda</h2><p>Informasi akun yang tampil di sistem.</p></div></div>
+      {!beneficiary && <section className="t-card"><div className="t-card-head"><div><h2>Profil Anda</h2></div></div>
         <form onSubmit={saveProfile} className="t-form">
-          <div style={{ display: "flex", gap: 12, alignItems: "center" }}><Avatar name={user?.name || "-"} size={44} /><div><b>{user?.name}</b><div className="t-meta">{user?.title} · {user?.email}</div></div></div>
+          <div style={{ display: "flex", gap: 12, alignItems: "center" }}><Avatar name={user?.name || "-"} size={44} /><div style={{ display: "grid", gap: 2 }}><b>{user?.name}</b><span className="t-meta">{user?.email}</span></div></div>
           <label className="t-field">Nama lengkap<input className="t-input" value={name} onChange={(e) => setName(e.target.value)} required minLength={3} /></label>
           <div><button className="t-btn t-btn-primary" disabled={busy === "profile" || name.trim() === user?.name}>{busy === "profile" ? "Menyimpan..." : "Simpan profil"}</button></div>
         </form></section>}
-      <section className="t-card"><div className="t-card-head"><div><h2>Keamanan</h2><p>Ganti kata sandi akun Anda.</p></div></div>
+      <section className="t-card"><div className="t-card-head"><div><h2>Keamanan</h2></div></div>
         <form onSubmit={savePw} className="t-form">
           <label className="t-field">Kata sandi saat ini<input className="t-input" type="password" autoComplete="current-password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} required /></label>
           <label className="t-field">Kata sandi baru<input className="t-input" type="password" autoComplete="new-password" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} required minLength={8} /><small>Minimal 8 karakter.</small></label>
           <label className="t-field">Ulangi kata sandi baru<input className="t-input" type="password" autoComplete="new-password" value={pw.confirm} onChange={(e) => setPw({ ...pw, confirm: e.target.value })} required minLength={8} /></label>
           <div><button className="t-btn t-btn-primary" disabled={busy === "pw"}>{busy === "pw" ? "Menyimpan..." : "Ganti kata sandi"}</button></div>
         </form></section>
-      {!beneficiary && <section className="t-card"><div className="t-card-head"><div><h2>Preferensi Tampilan</h2><p>Filter bawaan saat membuka dashboard.</p></div></div>
+      {!beneficiary && <section className="t-card"><div className="t-card-head"><div><h2>Preferensi Tampilan</h2></div></div>
         <form onSubmit={savePrefs} className="t-form">
           <label className="t-field">Periode bawaan<select className="t-select" value={prefs.months} onChange={(e) => setPrefs({ ...prefs, months: Number(e.target.value) })}><option value={3}>3 bulan terakhir</option><option value={6}>6 bulan terakhir</option><option value={12}>12 bulan terakhir</option></select></label>
           <label className="t-field">Program bawaan<select className="t-select" value={prefs.program} onChange={(e) => setPrefs({ ...prefs, program: e.target.value })}><option>Semua Program</option>{programs.map((p) => <option key={p}>{p}</option>)}</select></label>
           <div><button className="t-btn t-btn-primary">Simpan preferensi</button></div>
         </form></section>}
-      <section className="t-card"><div className="t-card-head"><div><h2>Sesi</h2><p>Akhiri sesi di perangkat ini.</p></div></div>
+      <section className="t-card"><div className="t-card-head"><div><h2>Sesi</h2></div></div>
         <p className="t-muted">Sesi masuk berlaku 12 jam. Keluar jika Anda memakai perangkat bersama.</p>
         <button className="t-btn t-btn-danger" onClick={logout}><Icon name="logout" size={16} /> Keluar dari akun</button></section>
     </div>

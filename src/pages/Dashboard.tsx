@@ -61,9 +61,8 @@ export default function Dashboard() {
   return <>
     <section className="t-hero">
       <div style={{ position: "relative", zIndex: 1 }}>
-        <small>Impact Command Center · LAZ Tumbuh Bersama</small>
-        <h1>{greeting()}, {user?.name?.split(" ")[0]}.</h1>
-        <p>{d ? <>Periode <b style={{ color: "#fff" }}>{d.period}</b> · {d.program}</> : "Menyiapkan ringkasan dampak program..."}</p>
+                <h1>{greeting()}, {user?.name?.split(" ")[0]}.</h1>
+        <p>{d ? <>{d.program} · {d.period} · <span className="t-hero-sub">{d.compareLabel}</span></> : "Memuat..."}</p>
         <div className="t-meta" style={{ marginTop: 10 }}><Icon name="sync" size={14} /> Data terakhir masuk {d?.lastSync ? timeAgo(d.lastSync) : "-"}<SampleNote show={d?.sampleUsed} /></div>
       </div>
       <div className="t-hero-controls">
@@ -83,8 +82,7 @@ export default function Dashboard() {
         ? <button key={k.key} className="t-kpi" onClick={kpiGo[k.key]}>
             <div className="top"><span>{k.label}</span><span className={"ico " + KPI_ICON[k.key][1]}><Icon name={KPI_ICON[k.key][0]} size={16} /></span></div>
             <strong>{fmtNum(k.value)}{k.unit}</strong>
-            <Delta k={k} label={d.compareLabel} />
-            <small>{k.note}</small>
+            <Delta k={k} label="" />
           </button>
         : <div key={k.key} className="t-kpi"><Skeleton rows={3} /></div>)}
     </div>
@@ -92,7 +90,7 @@ export default function Dashboard() {
     <IntelligencePanel />
 
     <section className="t-card">
-      <div className="t-card-head"><div><h2>Mustahik Growth Overview</h2><p>Sebaran mustahik di lima tahap pertumbuhan · klik tahap untuk melihat daftarnya</p></div>
+      <div className="t-card-head"><div><h2>Mustahik Growth Overview</h2></div>
         <span className="t-meta">{fmtNum(total)} mustahik</span></div>
       {!d ? <Skeleton rows={2} height={40} /> : total === 0 ? <Empty title="Belum ada mustahik di program ini" /> : <>
         <div className="t-stagebar">{d.stages.map((s) => s.count > 0 && <button key={s.stage} style={{ flex: `${s.count} 1 0`, background: STAGE_COLOR[s.stage] }} title={`${s.stage}: ${s.count}`} onClick={() => nav.listBen({ stage: s.stage })}>{Math.round((s.count / total) * 100)}%</button>)}</div>
@@ -104,7 +102,7 @@ export default function Dashboard() {
 
     <div className="t-dash-grid">
       <section className="t-card">
-        <div className="t-card-head"><div><h2>Tren Dampak</h2><p>{indicator.desc} · {filters.months} bulan terakhir</p></div><SampleNote show={d?.sampleUsed} /></div>
+        <div className="t-card-head"><div><h2>Tren Dampak</h2></div><SampleNote show={d?.sampleUsed} /></div>
         <div className="t-seg" role="tablist" style={{ marginBottom: 14 }}>{INDICATORS.map((i) => <button key={i.key} role="tab" aria-selected={ind === i.key} className={ind === i.key ? "active" : ""} onClick={() => setInd(i.key)}>{i.label}</button>)}</div>
         {!d ? <Skeleton rows={6} height={24} /> : <>
           {first !== null && last !== null && <div className="t-chart-sum">
@@ -113,30 +111,27 @@ export default function Dashboard() {
             <div><small>Perubahan</small><b className={"t-chg " + (last > first ? "up" : last < first ? "down" : "flat")}>{last > first ? "▲" : last < first ? "▼" : "•"} {indicator.unit === "%" ? `${Math.abs(Math.round(last - first))} poin` : first ? `${Math.abs(Math.round(((last - first) / first) * 100))}%` : "-"}</b></div>
           </div>}
           <LineChart points={points} format={indicator.fmt} unit={indicator.unit} color={indicator.color} />
-          <p className="t-meta" style={{ marginTop: 6 }}><Icon name="shield" size={14} /> Menggambarkan perubahan yang teramati, bukan klaim sebab-akibat.</p>
         </>}
       </section>
 
       <section className="t-card">
-        <div className="t-card-head"><div><h2>Aktivitas Terbaru</h2><p>Pembaruan dari tim program</p></div><button className="t-btn t-btn-ghost t-btn-sm" onClick={() => nav.go("activities")}>Lihat Semua Aktivitas <Icon name="chevron" size={14} /></button></div>
+        <div className="t-card-head"><div><h2>Aktivitas Terbaru</h2></div><button className="t-btn t-btn-ghost t-btn-sm" onClick={() => nav.go("activities")}>Lihat Semua Aktivitas <Icon name="chevron" size={14} /></button></div>
         {!d ? <Skeleton rows={6} /> : d.activities.length === 0 ? <Empty title="Belum ada aktivitas" text="Aktivitas pendaftaran, baseline, monitoring, dan tindak lanjut akan muncul di sini." /> :
           <div className="t-feed">{d.activities.map((a) => <ActivityItem key={a.id} a={a} />)}</div>}
       </section>
     </div>
 
     <section className="t-card">
-      <div className="t-card-head"><div><h2>Perlu Perhatian</h2><p>Deteksi berbasis aturan dari data monitoring · urut berdasarkan tingkat keparahan</p></div>
+      <div className="t-card-head"><div><h2>Perlu Perhatian</h2></div>
         <button className="t-btn t-btn-sm" onClick={() => nav.listBen({ risk: "Perlu tindakan" })}>Lihat semua ({d?.attentionTotal ?? 0}) <Icon name="chevron" size={14} /></button></div>
       {d && Object.keys(d.attentionCounts).length > 0 && <div className="t-attn-chips" style={{ marginBottom: 10 }}>{Object.entries(d.attentionCounts).map(([k, n]) => <Badge key={k} tone={k === "overdue" || k === "decline" ? "red" : k === "business" ? "amber" : "blue"}>{ISSUE_LABEL[k] || k}: {n}</Badge>)}</div>}
       {!d ? <Skeleton rows={5} height={28} /> : d.attention.length === 0 ? <Empty title="Tidak ada mustahik yang perlu perhatian" text="Semua mustahik dalam kondisi terpantau." /> :
         <div className="t-attn">
-          <div className="t-attn-row head"><span>Mustahik</span><span>Kondisi</span><span>Tingkat</span><span className="col-last">Monitoring terakhir</span><span>Rekomendasi tindak lanjut</span><span /></div>
-          {d.attention.map((a) => <button key={a.id} className="t-attn-row" onClick={() => nav.openBen(a.id)}>
-            <span><b>{a.name}</b><small>{a.program} · {a.officer}</small></span>
-            <span className="issue">{a.issue}{a.more > 0 && <small>+{a.more} temuan lain</small>}</span>
+          <div className="t-attn-row lean head"><span>Mustahik</span><span>Kondisi</span><span>Tingkat</span><span /></div>
+          {d.attention.slice(0, 5).map((a) => <button key={a.id} className="t-attn-row lean" onClick={() => nav.openBen(a.id)}>
+            <span><b>{a.name}</b><small>{a.program}</small></span>
+            <span className="issue">{a.issue}</span>
             <span><Badge tone={RISK_TONE[a.severity]}>{a.severity}</Badge></span>
-            <span className="col-last" style={{ fontSize: 13.5 }}>{a.lastMonitoring}</span>
-            <span className="act">{a.action}</span>
             <span style={{ color: "#98A2B3" }}><Icon name="chevron" size={16} /></span>
           </button>)}
         </div>}
@@ -158,7 +153,7 @@ export function ActivitiesPage() {
   const { filters } = useData();
   const [items, loading, error] = useApi<Activity[]>(`/api/activities?limit=${limit}&program=${encodeURIComponent(filters.program)}`, []);
   return <section className="t-card">
-    <div className="t-card-head"><div><h2>Semua Aktivitas Program</h2><p>Pendaftaran, baseline, monitoring, intervensi, tindak lanjut, dan perubahan tahap · {filters.program}</p></div></div>
+    <div className="t-card-head"><div><h2>Semua Aktivitas Program</h2></div></div>
     {error && <ErrorNote text={error} />}
     {loading && !items.length ? <Skeleton rows={8} /> : items.length === 0 ? <Empty title="Belum ada aktivitas" /> :
       <div className="t-feed">{items.map((a) => <ActivityItem key={a.id} a={a} />)}</div>}

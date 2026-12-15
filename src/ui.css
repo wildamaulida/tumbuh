@@ -678,22 +678,6 @@ button.t-list-row small { font-size: 12.5px; }
 
 /* ---------- Fase 4 ---------- */
 .t-intel .t-card-head h2 { display: flex; align-items: center; gap: 8px; }
-.t-intel-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; }
-.t-intel-card { border: 1px solid var(--c-border); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 8px; border-top: 3px solid #2563EB; background: #fff; }
-.t-intel-card.danger { border-top-color: #EF4444; } .t-intel-card.warning { border-top-color: #F59E0B; } .t-intel-card.success { border-top-color: #10B981; }
-.t-intel-card header { display: flex; align-items: center; gap: 8px; }
-.t-intel-card header .ico { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; background: #EEF3FE; color: #1D4ED8; }
-.t-intel-card.danger header .ico { background: #FEECEC; color: #B91C1C; } .t-intel-card.warning header .ico { background: #FEF5E6; color: #B45309; } .t-intel-card.success header .ico { background: #E7F8F1; color: #047857; }
-.t-intel-card header small { font-size: 12px; font-weight: 700; color: var(--c-text-2); text-transform: uppercase; letter-spacing: .04em; }
-.t-intel-card header .num { margin-left: auto; font-size: 20px; color: var(--c-text); }
-.t-intel-card h3 { margin: 0; font-size: 15px; line-height: 1.4; }
-.t-intel-card p { margin: 0; font-size: 13px; color: var(--c-text-2); line-height: 1.5; }
-.t-intel-action { display: flex; gap: 6px; font-size: 13px; font-weight: 600; color: var(--c-text); background: #F8FAFE; border-radius: 8px; padding: 8px 10px; }
-.t-intel-action svg { flex: none; margin-top: 2px; color: #2563EB; }
-.t-intel-card dl { margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.t-intel-card dt { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: #98A2B3; font-weight: 700; }
-.t-intel-card dd { margin: 2px 0 0; font-size: 12.5px; color: var(--c-text); }
-.t-intel-card footer { display: flex; gap: 8px; flex-wrap: wrap; margin-top: auto; padding-top: 4px; }
 .t-intel-ids { display: flex; flex-wrap: wrap; gap: 6px; max-height: 180px; overflow: auto; }
 .t-intel-ids button { border: 1px solid var(--c-border); background: #fff; border-radius: 8px; padding: 5px 8px; font: 600 12.5px var(--font); color: var(--c-text); cursor: pointer; text-align: left; }
 .t-intel-ids button:hover { border-color: var(--c-primary); color: var(--c-primary); }
@@ -739,8 +723,8 @@ button.t-list-row small { font-size: 12.5px; }
 .t-temp-pw { display: flex; gap: 10px; align-items: center; margin-top: 14px; }
 .t-temp-pw code { flex: 1; font-size: 20px; letter-spacing: .08em; background: #F1F4F9; padding: 12px 14px; border-radius: 10px; font-family: ui-monospace, Consolas, monospace; }
 .t-audit-filters { flex-wrap: wrap; }
-.t-date { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--c-text-2); }
-.t-date .t-input { width: 150px; }
+.t-date-field { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--c-text-2); }
+.t-date-field .t-input { width: 145px; }
 .t-pager { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 14px; font-size: 13px; color: var(--c-text-2); }
 .t-pager div { display: flex; gap: 8px; }
 .t-settings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
@@ -749,3 +733,52 @@ button.t-list-row small { font-size: 12.5px; }
 .t-list-row > span.t-red { background: #FEECEC; color: #B91C1C; } .t-list-row > span.t-amber { background: #FEF5E6; color: #B45309; }
 button.t-list-row svg:last-child { align-self: center; color: #98A2B3; }
 @media (max-width: 960px) { .t-settings, .t-index { grid-template-columns: 1fr; } .t-explain { flex-direction: column; align-items: flex-start; } .t-budget { grid-template-columns: 1fr; } }
+
+/* ---------- Clean pass: tipografi lebih tenang, kepadatan lebih rendah ---------- */
+.t-page-head { margin-bottom: 4px; }
+.t-page-head h1 { font-size: 24px; font-weight: 700; letter-spacing: -.02em; }
+.t-card { padding: 20px 22px; border-color: #EAEEF4; box-shadow: none; }
+.t-card-head { align-items: center; margin-bottom: 14px; }
+.t-card-head h2 { font-size: 15.5px; font-weight: 650; letter-spacing: -.01em; }
+.t-card-head h3 { font-size: 14.5px; font-weight: 650; }
+.t-kpi { gap: 8px; padding: 16px 18px; box-shadow: none; border-color: #EAEEF4; }
+.t-kpi .top span { font-size: 12.5px; font-weight: 500; }
+.t-kpi strong { font-size: 26px; font-weight: 700; }
+.t-kpi small { font-size: 12px; color: #8A94A6; }
+.t-kpi .ico { width: 28px; height: 28px; }
+.t-delta em:empty { display: none; }
+.t-hero { padding: 20px 24px; }
+.t-hero h1 { font-size: 22px; margin: 0 0 4px; }
+.t-hero p { font-size: 13.5px; }
+.t-hero-sub { opacity: .75; }
+.t-table th { font-size: 11.5px; letter-spacing: .04em; }
+.t-meta { font-size: 12px; }
+
+/* Intelligence — daftar ringkas */
+.t-intel-list { display: flex; flex-direction: column; }
+.t-intel-row { border-top: 1px solid #EEF1F6; }
+.t-intel-row:first-child { border-top: 0; }
+.t-intel-row .t-intel-btn { width: 100%; display: flex; align-items: center; gap: 12px; padding: 11px 4px; background: none; border: 0; cursor: pointer; text-align: left; font-family: var(--font); color: var(--c-text); border-radius: 8px; }
+.t-intel-row .t-intel-btn:hover { background: #F8FAFD; }
+.t-intel-row .ico { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; flex: none; background: #EEF3FE; color: #1D4ED8; }
+.t-intel-row.danger .ico { background: #FEECEC; color: #B91C1C; }
+.t-intel-row.warning .ico { background: #FEF5E6; color: #B45309; }
+.t-intel-row.success .ico { background: #E7F8F1; color: #047857; }
+.t-intel-row .txt { flex: 1; min-width: 0; font-size: 14px; }
+.t-intel-row .txt b { font-weight: 600; }
+.t-intel-row .num { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 28px; text-align: right; }
+.t-intel-row .chev { color: #98A2B3; display: grid; transition: transform .15s; }
+.t-intel-row.open .chev { transform: rotate(90deg); }
+.t-intel-row .more { padding: 0 4px 14px 46px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.t-intel-row .more p { margin: 0; font-size: 13.5px; line-height: 1.55; color: var(--c-text); }
+.t-intel-row .more p.t-muted { font-size: 12.5px; color: var(--c-text-2); }
+
+/* Indicator Settings — strip indeks ringkas */
+.t-index-strip { display: flex; align-items: center; gap: 16px; padding: 14px 20px; }
+.t-index-strip .t-index-ring { width: 64px; height: 64px; }
+.t-index-strip .t-index-ring > div { width: 50px; height: 50px; }
+.t-index-strip .t-index-ring strong { font-size: 17px; }
+.t-index-strip b { display: block; font-size: 14.5px; }
+.t-index-strip .t-muted { font-size: 12.5px; }
+.t-attn-row.lean { grid-template-columns: minmax(180px, 1fr) minmax(220px, 1.6fr) 110px 24px; }
+@media (max-width: 1100px) { .t-attn-row.lean { grid-template-columns: minmax(150px, 1fr) minmax(160px, 1.3fr) 96px 20px; } }

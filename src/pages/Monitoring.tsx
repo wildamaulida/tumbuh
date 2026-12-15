@@ -20,7 +20,7 @@ export default function Monitoring() {
   const list = s ? (tab === "completed" ? s.completed : s[tab]) : [];
   return <>
     <div className="t-page-head">
-      <div><h1>Monitoring & Check-in</h1><p>Jadwal kunjungan, kualitas data monitoring, dan pengisian check-in terpandu · {filters.program}</p></div>
+      <div><h1>Monitoring & Check-in</h1></div>
       {canCheckin && <div className="t-actions"><button className="t-btn t-btn-primary" onClick={() => nav.checkin()}><Icon name="clipboard" size={16} /> Mulai Check-in</button></div>}
     </div>
     {error && <ErrorNote text={error} retry={refresh} />}
@@ -47,7 +47,7 @@ export default function Monitoring() {
         {list.length > 40 && <p className="t-meta" style={{ marginTop: 10 }}>Menampilkan 40 dari {list.length}. Gunakan Data Mustahik untuk penyaringan lebih lanjut.</p>}
       </section>
       <div className="t-stack">
-        <section className="t-card"><div className="t-card-head"><div><h3>Kualitas Data Monitoring</h3><p>Check-in 30 hari terakhir</p></div></div>
+        <section className="t-card"><div className="t-card-head"><div><h3>Kualitas Data Monitoring</h3></div></div>
           {!s ? <Skeleton rows={4} /> : <div className="t-quality">
             <div className="row"><span>Rata-rata kelengkapan</span><b>{s.quality.avgComplete ?? "—"}{s.quality.avgComplete !== null && "%"}</b></div>
             <div className="t-progress"><span style={{ width: `${s.quality.avgComplete ?? 0}%` }} /></div>

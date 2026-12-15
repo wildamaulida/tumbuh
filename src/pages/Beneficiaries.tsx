@@ -53,7 +53,7 @@ export function BeneficiaryList({ filters: f, setFilters }: { filters: BenFilter
 
   return <>
     <div className="t-page-head">
-      <div><h1>Data Mustahik</h1><p>Basis data penerima manfaat beserta tahap pertumbuhan, status monitoring, dan indikator risiko.</p></div>
+      <div><h1>Data Mustahik</h1></div>
       <div className="t-actions">
         {canExport && <><button className="t-btn" disabled={!!busy} onClick={() => exp("excel")}><Icon name="download" size={16} /> {busy === "excel" ? "Menyiapkan..." : "Excel"}</button>
           <button className="t-btn" disabled={!!busy} onClick={() => exp("pdf")}><Icon name="report" size={16} /> {busy === "pdf" ? "Menyiapkan..." : "PDF"}</button></>}
@@ -148,7 +148,7 @@ export function BeneficiaryDetail({ id }: { id: string }) {
     </section>
 
     <section className="t-card">
-      <div className="t-card-head"><div><h2>Growth Journey</h2><p>Registrasi → Baseline → Intervensi → Monitoring → Evaluasi → Graduasi · klik tahap untuk detail</p></div></div>
+      <div className="t-card-head"><div><h2>Growth Journey</h2></div></div>
       <div className="t-journey">{d.journey.map((j: any) => <button key={j.key} className={cls(j) + (step === j.key ? " sel" : "")} onClick={() => setStep(step === j.key ? null : j.key)} aria-expanded={step === j.key}>
         <span className="dot">{j.status === "Selesai" ? <Icon name="check" size={16} /> : <Icon name={iconFor[j.key]} size={16} />}</span><b>{j.title}</b><small>{j.date || j.status}</small></button>)}</div>
       {journeyStep && <div className="t-journey-detail">
@@ -164,17 +164,16 @@ export function BeneficiaryDetail({ id }: { id: string }) {
 
     {tab === "Ringkasan" && <div className="t-detail-grid">
       <section className="t-card">
-        <div className="t-card-head"><div><h2>Sebelum vs Sesudah</h2><p>Baseline {d.baseline ? `(${d.baseline.date})` : ""} dibanding data terbaru · perubahan yang teramati, bukan klaim sebab-akibat</p></div><SampleNote show={d.sample} /></div>
+        <div className="t-card-head"><div><h2>Sebelum vs Sesudah</h2></div><SampleNote show={d.sample} /></div>
         <table className="t-compare"><thead><tr><th>Indikator</th><th>Baseline</th><th>Terbaru</th><th>Perubahan</th></tr></thead>
           <tbody>{d.comparison.map((c: any) => <tr key={c.key}>
             <td>{c.label}</td>
             {[c.baseline, c.latest].map((v, i) => { const s = val(v, c.unit); return s === null ? <td key={i} className="na">Belum ada data</td> : <td key={i}>{s}</td>; })}
             <td>{c.unit === "text" ? (c.baseline && c.latest ? (c.baseline === c.latest ? <span className="t-chg flat">• Tetap</span> : <span className={"t-chg " + (c.latest === "Terpenuhi" ? "up" : "down")}>{c.latest === "Terpenuhi" ? "▲ Membaik" : "▼ Berubah"}</span>) : <span className="t-chg flat">—</span>) : <Change c={c} />}</td>
           </tr>)}</tbody></table>
-        <p className="t-meta" style={{ marginTop: 10 }}>"Belum ada data" berarti indikator belum pernah diukur — berbeda dengan nilai nol.</p>
       </section>
       <div className="t-stack">
-        <section className="t-card"><div className="t-card-head"><div><h3>Temuan Early Warning</h3><p>Aturan transparan dari data monitoring</p></div></div>
+        <section className="t-card"><div className="t-card-head"><div><h3>Temuan Early Warning</h3></div></div>
           {d.issues.length === 0 ? <Empty title="Tidak ada temuan" text="Kondisi mustahik terpantau aman." /> : d.issues.map((i: any, k: number) => <div className="t-list-row" key={k}>
             <span className={"tone-" + (RISK_TONE[i.severity] || "blue")}><Icon name="alert" size={16} /></span><div><b>{i.text}</b><p>Rekomendasi: {i.action}</p></div><Badge tone={RISK_TONE[i.severity]}>{i.severity}</Badge></div>)}
         </section>
@@ -189,7 +188,7 @@ export function BeneficiaryDetail({ id }: { id: string }) {
       </div>
     </div>}
 
-    {tab === "Baseline" && <section className="t-card"><div className="t-card-head"><div><h2>Baseline Sosial-Ekonomi</h2><p>Potret kondisi awal sebelum intervensi. Tidak pernah ditimpa oleh check-in.</p></div><SampleNote show={!!d.baseline?.is_sample} /></div>
+    {tab === "Baseline" && <section className="t-card"><div className="t-card-head"><div><h2>Baseline Sosial-Ekonomi</h2></div><SampleNote show={!!d.baseline?.is_sample} /></div>
       {!d.baseline ? <Empty icon="report" title="Baseline belum diisi" text="Lakukan asesmen baseline agar perkembangan dapat dibandingkan." action={(isMgr || user?.role === "field") ? <button className="t-btn t-btn-primary" onClick={() => nav.baseline(d.id)}>Isi Baseline</button> : undefined} /> :
         <div className="t-kv" style={{ gridTemplateColumns: "repeat(3,minmax(0,1fr))" }}>
           {[["Tanggal asesmen", d.baseline.date], ["Petugas", d.baseline.officer], ["Jenis usaha", d.baseline.business], ["Lama usaha", d.baseline.business_age], ["Tanggungan", d.baseline.dependents ? `${d.baseline.dependents} orang` : null],
@@ -201,11 +200,11 @@ export function BeneficiaryDetail({ id }: { id: string }) {
         </div>}
     </section>}
 
-    {tab === "Intervensi" && <section className="t-card"><div className="t-card-head"><div><h2>Riwayat Intervensi</h2><p>Setiap dukungan tersimpan sebagai entri terpisah</p></div>{user?.role !== "admin" && <button className="t-btn t-btn-sm" onClick={() => nav.action("Catat Intervensi")}><Icon name="plus" size={14} /> Catat Intervensi</button>}</div>
+    {tab === "Intervensi" && <section className="t-card"><div className="t-card-head"><div><h2>Riwayat Intervensi</h2></div>{user?.role !== "admin" && <button className="t-btn t-btn-sm" onClick={() => nav.action("Catat Intervensi")}><Icon name="plus" size={14} /> Catat Intervensi</button>}</div>
       {d.interventions.length === 0 ? <Empty icon="trend" title="Belum ada intervensi" /> : d.interventions.map((i: any) => <div className="t-list-row" key={i.id}><span className="tone-green"><Icon name="trend" size={16} /></span><div><b>{i.type}</b><p>{i.description || "-"} · {i.officer}</p></div><em>{i.date}</em></div>)}
     </section>}
 
-    {tab === "Monitoring" && <section className="t-card"><div className="t-card-head"><div><h2>Riwayat Monitoring</h2><p>{cks.length} check-in · tidak ada catatan yang ditimpa</p></div></div>
+    {tab === "Monitoring" && <section className="t-card"><div className="t-card-head"><div><h2>Riwayat Monitoring</h2></div></div>
       {cks.length === 0 ? <Empty icon="clipboard" title="Belum ada check-in" action={(isMgr || user?.role === "field") ? <button className="t-btn t-btn-primary" onClick={() => nav.checkin(d.id)}>Mulai Check-in</button> : undefined} /> :
         <div className="t-table-wrap"><table className="t-table"><thead><tr><th>Tanggal</th><th>Petugas</th><th>Kondisi usaha</th><th>Pendapatan</th><th className="num">Omzet</th><th className="num">Pendapatan RT</th><th>Kelengkapan</th></tr></thead>
           <tbody>{cks.map((c) => <tr key={c.id} style={{ cursor: "default" }}><td>{c.date}{<small>Dikirim {new Date(c.created_at.replace(" ", "T") + "Z").toLocaleString("id-ID", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}</small>}</td><td>{c.officer}</td><td>{c.business_condition}</td>
@@ -216,34 +215,33 @@ export function BeneficiaryDetail({ id }: { id: string }) {
 
     {tab === "Ekonomi" && <div className="t-grid-2">
       {[["revenue", "Omzet usaha / bulan", "#2563EB"], ["net_income", "Pendapatan bersih usaha", "#0EA5E9"], ["assets", "Aset usaha", "#10B981"], ["savings", "Tabungan", "#F59E0B"]].map(([k, label, color]) =>
-        <section className="t-card" key={k}><div className="t-card-head"><div><h3>{label}</h3><p>12 check-in terakhir</p></div><SampleNote show={d.sample} /></div><LineChart points={series(k)} format={(v) => rp(v, true)} color={color} height={200} /></section>)}
+        <section className="t-card" key={k}><div className="t-card-head"><div><h3>{label}</h3></div><SampleNote show={d.sample} /></div><LineChart points={series(k)} format={(v) => rp(v, true)} color={color} height={200} /></section>)}
     </div>}
 
-    {tab === "Ketahanan RT" && <section className="t-card"><div className="t-card-head"><div><h2>Ketahanan Rumah Tangga</h2><p>Pemenuhan kebutuhan dasar, pendapatan, pengeluaran, dan kewajiban keluarga</p></div></div>
+    {tab === "Ketahanan RT" && <section className="t-card"><div className="t-card-head"><div><h2>Ketahanan Rumah Tangga</h2></div></div>
       {cks.length === 0 ? <Empty title="Belum ada data monitoring" /> : <div className="t-table-wrap"><table className="t-table"><thead><tr><th>Tanggal</th><th>Kebutuhan dasar</th><th className="num">Pendapatan RT</th><th className="num">Pengeluaran RT</th><th className="num">Tabungan</th><th className="num">Utang</th></tr></thead>
         <tbody>{cks.map((c) => <tr key={c.id} style={{ cursor: "default" }}><td>{c.date}</td><td>{c.basic_needs || "—"}</td><td className="num">{c.household_income != null ? rp(c.household_income) : "—"}</td><td className="num">{c.household_expenses != null ? rp(c.household_expenses) : "—"}</td><td className="num">{c.savings != null ? rp(c.savings) : "—"}</td><td className="num">{c.debt != null ? rp(c.debt) : "—"}</td></tr>)}</tbody></table></div>}
     </section>}
 
-    {tab === "Syariah" && <section className="t-card"><div className="t-card-head"><div><h2>Indikator Kepatuhan Syariah</h2><p>Partisipasi edukasi keuangan syariah, pemahaman transaksi, dan praktik usaha</p></div></div>
+    {tab === "Syariah" && <section className="t-card"><div className="t-card-head"><div><h2>Indikator Kepatuhan Syariah</h2></div></div>
       <Empty icon="shield" title="Belum diukur" text="Indikator syariah belum diaktifkan oleh admin lembaga, sehingga belum ada data yang ditampilkan. Aktifkan di Indicator Settings agar petugas dapat mencatatnya." />
     </section>}
 
-    {tab === "Catatan Petugas" && <section className="t-card"><div className="t-card-head"><div><h2>Catatan Petugas Lapangan</h2><p>Observasi, hambatan, dan kebutuhan bantuan dari setiap kunjungan</p></div></div>
+    {tab === "Catatan Petugas" && <section className="t-card"><div className="t-card-head"><div><h2>Catatan Petugas Lapangan</h2></div></div>
       {cks.filter((c) => c.note || c.obstacles || c.assistance_needed).length === 0 ? <Empty title="Belum ada catatan" /> : cks.filter((c) => c.note || c.obstacles || c.assistance_needed).map((c) =>
         <div className="t-list-row" key={c.id}><span className="tone-navy"><Icon name="clipboard" size={16} /></span><div><b>{c.officer}</b><p>{c.note}</p>{c.obstacles && <p><b style={{ display: "inline" }}>Hambatan:</b> {c.obstacles}</p>}{c.assistance_needed && <p><b style={{ display: "inline" }}>Butuh bantuan:</b> {c.assistance_needed}</p>}</div><em>{c.date}</em></div>)}
     </section>}
 
-    {tab === "Follow-up" && <section className="t-card"><div className="t-card-head"><div><h2>Riwayat Tindak Lanjut</h2><p>Tugas yang terkait dengan mustahik ini</p></div>{isMgr && <button className="t-btn t-btn-sm" onClick={() => nav.followup(d.id)}><Icon name="plus" size={14} /> Jadwalkan Tindak Lanjut</button>}</div>
+    {tab === "Follow-up" && <section className="t-card"><div className="t-card-head"><div><h2>Riwayat Tindak Lanjut</h2></div>{isMgr && <button className="t-btn t-btn-sm" onClick={() => nav.followup(d.id)}><Icon name="plus" size={14} /> Jadwalkan Tindak Lanjut</button>}</div>
       {d.followups.length === 0 ? <Empty icon="tasks" title="Belum ada tindak lanjut" /> : d.followups.map((f: any) => <div className="t-list-row" key={f.id}><span className="tone-amber"><Icon name="tasks" size={16} /></span><div><b>{f.title}</b><p>{f.officer} · tenggat {f.dueLabel}{f.result ? ` · Hasil: ${f.result}` : ""}</p></div><Badge tone={f.status === "COMPLETED" ? "green" : f.status === "PENDING" ? "amber" : "blue"}>{({ PENDING: "Menunggu", "IN PROGRESS": "Dikerjakan", "NEEDS REVIEW": "Perlu review", COMPLETED: "Selesai" } as any)[f.status] || f.status}</Badge></div>)}
     </section>}
 
     {tab === "Asesmen Graduasi" && <div className="t-detail-grid">
-      <section className="t-card"><div className="t-card-head"><div><h2>Asesmen Graduasi</h2><p>Kriteria awal yang transparan. Bobot dan skor tertimbang belum dikonfigurasi lembaga.</p></div><Badge tone={d.assessmentSummary.missing ? "amber" : d.assessmentSummary.met >= 4 ? "green" : "blue"}>{d.assessmentSummary.met}/{d.assessmentSummary.total} terpenuhi</Badge></div>
+      <section className="t-card"><div className="t-card-head"><div><h2>Asesmen Graduasi</h2></div><Badge tone={d.assessmentSummary.missing ? "amber" : d.assessmentSummary.met >= 4 ? "green" : "blue"}>{d.assessmentSummary.met}/{d.assessmentSummary.total} terpenuhi</Badge></div>
         <div className="t-dims">{d.assessment.map((a: any) => <div className="t-dim" key={a.name}><b>{a.name}</b><Badge tone={a.status === "Terpenuhi" ? "green" : a.status === "Data kurang" ? "amber" : "gray"}>{a.status}</Badge><p>{a.evidence}</p></div>)}</div>
       </section>
       <section className="t-card"><div className="t-card-head"><div><h3>Rekomendasi</h3></div></div>
         <p style={{ fontSize: 16, fontWeight: 700, margin: "0 0 8px" }}>{d.assessmentSummary.recommendation}</p>
-        <div className="t-info"><Icon name="shield" size={16} /><span>Sistem tidak pernah menetapkan graduasi otomatis. Keputusan akhir memerlukan tinjauan dan persetujuan manajer yang berwenang.</span></div>
         {d.stageHistory.length > 0 && <><h4 style={{ margin: "16px 0 4px", fontSize: 13 }}>Riwayat evaluasi</h4>{d.stageHistory.map((h: any) => <div className="t-list-row" key={h.id}><span className="tone-green"><Icon name="award" size={16} /></span><div><b>{h.from_stage} → {h.to_stage}</b><p>{h.reason} · {h.actor}</p></div><em>{h.date}</em></div>)}</>}
         {isMgr && <button className="t-btn t-btn-primary" style={{ marginTop: 14, width: "100%" }} onClick={() => setStageOpen(true)}>Evaluasi Kemandirian</button>}
       </section>

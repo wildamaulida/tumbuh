@@ -18,7 +18,7 @@ export default function NotificationsPage() {
   const open = (n: Notif) => { if (!n.read) mark({ keys: [n.key] }); nav.go(n.page); };
 
   return <>
-    <div className="t-page-head"><div><h1>Notifikasi</h1><p>Penugasan, jadwal check-in, peringatan, tenggat tindak lanjut, review graduasi, dan laporan — dihitung ulang dari data terbaru.</p></div>
+    <div className="t-page-head"><div><h1>Notifikasi</h1></div>
       <div className="t-actions">{data && data.unread > 0 && <button className="t-btn" onClick={() => mark({ all: true }).then(() => toast("Semua notifikasi ditandai dibaca."))}><Icon name="check" size={16} /> Tandai semua dibaca</button>}</div></div>
 
     <div className="t-stats t-section">

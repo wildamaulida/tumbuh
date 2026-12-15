@@ -91,7 +91,7 @@ function LoginScreen({ onLogin }: { onLogin: (user: SessionUser) => void }) {
       <section className="login-panel">
         <div className="login-form-wrap">
           <div className="login-mobile-logo"><Logo/></div>
-          <div className="login-heading"><span className="eyebrow">SELAMAT DATANG</span><h2>Masuk ke ruang kerja</h2><p>Gunakan akun institusi Anda untuk melanjutkan.</p></div>
+          <div className="login-heading"><span className="eyebrow">SELAMAT DATANG</span><h2>Masuk ke ruang kerja</h2></div>
           <div className="role-selector four">
             <button className={role === "manager" ? "active" : ""} onClick={() => setRole("manager")}><Icon name="chart"/><span><b>Manager</b><small>Monitoring program</small></span></button>
             <button className={role === "admin" ? "active" : ""} onClick={() => setRole("admin")}><Icon name="settings"/><span><b>Admin</b><small>Kelola institusi</small></span></button>
@@ -104,7 +104,6 @@ function LoginScreen({ onLogin }: { onLogin: (user: SessionUser) => void }) {
             <div className="login-options"><label><input type="checkbox" name="remember" defaultChecked/> Ingat saya</label><button type="button">Lupa kata sandi?</button></div>
             {error&&<p role="alert" style={{color:"#DC2626",fontSize:13,fontWeight:600,margin:"0 0 12px"}}>{error}</p>}<button className="login-button" type="submit" disabled={loading}>{loading ? <><span className="spinner"/> Menyiapkan ruang kerja...</> : <>Masuk ke TUMBUH <span>→</span></>}</button>
           </form>
-          <div className="login-security"><Icon name="shield" size={18}/><p><b>Akses aman berbasis peran</b><span>Data yang Anda lihat dibatasi sesuai institusi, program, dan penugasan.</span></p></div>
           <p className="demo-hint">Akun demo: kata sandi <b>tumbuh123</b> untuk semua peran.</p>
         </div>
       </section>

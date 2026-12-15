@@ -38,7 +38,7 @@ export default function Graduation() {
   const max = Math.max(1, ...(d?.pipeline.map((p) => p.count) || [1]));
 
   return <>
-    <div className="t-page-head"><div><h1>Graduation Status</h1><p>Pantau perjalanan mustahik menuju kemandirian. Keputusan graduasi tetap ditetapkan manajer berdasarkan asesmen.</p></div>
+    <div className="t-page-head"><div><h1>Graduation Status</h1></div>
       <div className="t-actions"><select className="t-select" aria-label="Program" value={filters.program} onChange={(e) => setFilters({ ...filters, program: e.target.value })}><option>Semua Program</option>{programs.map((p) => <option key={p}>{p}</option>)}</select></div></div>
     {error && <ErrorNote text={error} />}
 
@@ -50,7 +50,7 @@ export default function Graduation() {
     </div>
 
     <section className="t-card t-section">
-      <div className="t-card-head"><div><h2>Pipeline Kemandirian</h2><p>Jumlah mustahik per tahap · klik untuk melihat daftarnya{s ? ` · 90 hari terakhir: ${s.movesUp90} naik tahap, ${s.movesDown90} turun` : ""}</p></div></div>
+      <div className="t-card-head"><div><h2>Pipeline Kemandirian</h2></div></div>
       {!d ? <Skeleton rows={2} height={60} /> : <div className="t-funnel">{d.pipeline.map((p, i) => <button key={p.stage} onClick={() => nav.listBen({ stage: p.stage, program: filters.program })}>
         <small>Tahap {i + 1}</small><b>{fmtNum(p.count)}</b><i><span style={{ width: `${(p.count / max) * 100}%`, background: STAGE_COLOR[p.stage] }} /></i><em>{p.stage}</em></button>)}</div>}
     </section>
@@ -67,7 +67,6 @@ export default function Graduation() {
             <div className="t-chips">{FILTERS.map(([k, l]) => <button key={k} className={f === k ? "active" : ""} onClick={() => setFilter(k)}>{l}</button>)}</div>
             <label className="t-search-inline"><Icon name="search" size={16} /><input value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder="Cari nama atau ID..." aria-label="Cari kandidat" /></label>
           </div>
-          <p className="t-meta" style={{ margin: "0 0 4px" }}>Mustahik di tahap Berkembang dan Menuju Mandiri. Klik baris untuk melihat bukti tiap dimensi.</p>
           {loading && !d ? <Skeleton rows={8} height={34} /> : list.length === 0 ? <Empty icon="award" title="Tidak ada mustahik pada filter ini" /> : <div className="t-rows">
             {shown.map((c) => <div key={c.id} className="t-row">
               <div className="t-row-main">
@@ -96,7 +95,7 @@ export default function Graduation() {
       </section>
 
       <aside className="t-card">
-        <div className="t-card-head"><div><h2>Kriteria Asesmen</h2><p>Acuan transparan, bukan skor AI</p></div></div>
+        <div className="t-card-head"><div><h2>Kriteria Asesmen</h2></div></div>
         <div className="t-rules">
           <div><b>1. Kemandirian ekonomi</b><p>Pendapatan bersih usaha ≥ 30% di atas baseline.</p></div>
           <div><b>2. Keberlanjutan usaha</b><p>Tiga check-in terakhir tidak menurun dan usaha masih berjalan.</p></div>
@@ -104,7 +103,6 @@ export default function Graduation() {
           <div><b>4. Tabungan & aset</b><p>Tabungan naik dan aset usaha tidak turun dibanding baseline.</p></div>
           <div><b>5. Partisipasi program</b><p>Minimal 3 check-in dan 1 intervensi tercatat.</p></div>
         </div>
-        <div className="t-info" style={{ marginTop: 14 }}><Icon name="shield" size={16} /><span>Perubahan tahap ke <b>Graduated</b> hanya dapat dilakukan manajer dengan alasan tertulis dan konfirmasi. Semua keputusan tercatat di audit log.</span></div>
         <div className="t-dots" style={{ marginTop: 14, flexWrap: "wrap", gap: 10 }}><span className="t-meta" style={{ display: "flex", gap: 6, alignItems: "center" }}><i className="ok" /> Terpenuhi</span><span className="t-meta" style={{ display: "flex", gap: 6, alignItems: "center" }}><i /> Belum</span><span className="t-meta" style={{ display: "flex", gap: 6, alignItems: "center" }}><i className="gap" /> Data kurang</span></div>
       </aside>
     </div>

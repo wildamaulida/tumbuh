@@ -74,13 +74,12 @@ export default function BeneficiaryPortal({ onLogout, settings }: { onLogout: ()
     {req && d && <RequestModal kind={req} d={d} close={() => setReq(null)} />}
     {event && <Modal title={event.title} subtitle={event.date} onClose={() => setEvent(null)} footer={<button className="t-btn" onClick={() => setEvent(null)}>Tutup</button>}>
       <div className="t-kv">{event.detail.map(([k, v]) => <div key={k}><span>{k}</span><b>{v}</b></div>)}</div>
-      <p className="t-meta" style={{ marginTop: 12 }}>Catatan tersimpan permanen dan tidak menimpa catatan sebelumnya.</p>
     </Modal>}
   </div>;
 }
 
-function PageHead({ title, text, action }: { title: string; text: string; action?: React.ReactNode }) {
-  return <div className="t-page-head portal-head"><div><h1>{title}</h1><p>{text}</p></div>{action}</div>;
+function PageHead({ title, action }: { title: string; text?: string; action?: React.ReactNode }) {
+  return <div className="t-page-head portal-head"><div><h1>{title}</h1></div>{action}</div>;
 }
 
 function nextVisit(d: any) {
@@ -108,11 +107,11 @@ function Home({ d, name, go, open }: { d: any; name: string; go: (t: Tab) => voi
 
     <div className="p-grid">
       <section className="t-card">
-        <div className="t-card-head"><div><h2>Tahap pertumbuhan Anda</h2><p>Perjalanan dari awal bergabung hingga mandiri</p></div><Badge tone={STAGE_TONE[d.stage]}>{d.stage}</Badge></div>
+        <div className="t-card-head"><div><h2>Tahap pertumbuhan Anda</h2></div><Badge tone={STAGE_TONE[d.stage]}>{d.stage}</Badge></div>
         <ol className="p-stages">{STAGES.map((s, i) => <li key={s} className={i < idx ? "done" : i === idx ? "on" : ""}><span>{i < idx ? <Icon name="check" size={14} /> : i + 1}</span><b>{s}</b></li>)}</ol>
       </section>
       <section className="t-card p-agenda">
-        <div className="t-card-head"><div><h2>Kunjungan berikutnya</h2><p>Check-in bulanan oleh pendamping</p></div>{next && <span className="t-date"><b>{next.getDate()}</b><span>{next.toLocaleDateString("id-ID", { month: "short" }).toUpperCase()}</span></span>}</div>
+        <div className="t-card-head"><div><h2>Kunjungan berikutnya</h2></div>{next && <span className="t-date"><b>{next.getDate()}</b><span>{next.toLocaleDateString("id-ID", { month: "short" }).toUpperCase()}</span></span>}</div>
         {next ? <p><b>{d.officer}</b> dijadwalkan mengunjungi usaha Anda sekitar <b>{next.toLocaleDateString("id-ID", { day: "numeric", month: "long" })}</b>.{late && " Jadwal ini sudah lewat — pendamping akan segera menghubungi Anda."}</p>
           : <p>Pendamping <b>{d.officer}</b> akan menghubungi Anda untuk kunjungan pertama.</p>}
         <p className="t-meta">Kunjungan terakhir: {d.lastMonitoring || "belum ada"}</p>
@@ -121,7 +120,7 @@ function Home({ d, name, go, open }: { d: any; name: string; go: (t: Tab) => voi
     </div>
 
     <section className="t-card">
-      <div className="t-card-head"><div><h2>Ringkasan kondisi</h2><p>Dibandingkan saat pertama bergabung</p></div><button className="t-btn t-btn-sm" onClick={() => go("progress")}>Detail</button></div>
+      <div className="t-card-head"><div><h2>Ringkasan kondisi</h2></div><button className="t-btn t-btn-sm" onClick={() => go("progress")}>Detail</button></div>
       <div className="p-tiles">{keys.map((c: any) => <div key={c.key}><small>{FRIENDLY[c.key] || c.label}</small><b>{c.latest == null ? "Belum dicatat" : rp(c.latest)}</b>
         {c.change != null && c.baseline != null ? <em className={c.change > 0 ? "up" : c.change < 0 ? "down" : ""}>{c.change > 0 ? "▲ Naik" : c.change < 0 ? "▼ Turun" : "Tetap"}{c.changePct != null && c.change !== 0 ? ` ${Math.abs(c.changePct)}%` : ""} dari awal ({rp(c.baseline, true)})</em> : <em>Belum ada pembanding</em>}</div>)}</div>
     </section>
@@ -161,12 +160,12 @@ function Progress({ d, open }: { d: any; open: (r: Req) => void }) {
       </section>
     </div>
     <section className="t-card">
-      <div className="t-card-head"><div><h2>Sebelum dan sesudah</h2><p>Awal program ({d.baseline?.date || "belum dicatat"}) dibanding kunjungan terakhir</p></div></div>
+      <div className="t-card-head"><div><h2>Sebelum dan sesudah</h2></div></div>
       <div style={{ overflowX: "auto" }}><table className="t-compare"><thead><tr><th>Indikator</th><th>Awal</th><th>Sekarang</th><th>Perubahan</th></tr></thead>
         <tbody>{rows.map((c: any) => { const txt = (v: any) => (v == null ? "Belum dicatat" : c.unit === "rp" ? rp(v) : String(v)); return <tr key={c.key}><td>{FRIENDLY[c.key] || c.label}</td><td>{txt(c.baseline)}</td><td>{txt(c.latest)}</td>
           <td>{c.change == null ? (typeof c.baseline === "string" && c.baseline !== c.latest && c.latest ? <span className="t-chg up">Berubah</span> : <span className="t-meta">—</span>) : <span className={"t-chg " + (c.change > 0 ? "up" : c.change < 0 ? "down" : "")}>{c.change > 0 ? "▲" : c.change < 0 ? "▼" : "•"} {c.change === 0 ? "Tetap" : c.changePct != null ? `${Math.abs(c.changePct)}%` : ""}</span>}</td></tr>; })}</tbody></table></div>
     </section>
-    <section className="t-card p-explain"><Icon name="shield" size={22} /><div><h2>Bagaimana perkembangan ditentukan?</h2><p>Ringkasan berasal dari catatan awal dan kunjungan pendamping. Keputusan tahap ditinjau oleh petugas dan manajer program, bukan diputuskan otomatis oleh komputer.</p></div><button className="t-btn" onClick={() => open("correction")}>Ada data yang kurang tepat?</button></section>
+    <section className="t-card p-explain"><Icon name="shield" size={22} /><div><h2>Ada data yang kurang tepat?</h2></div><button className="t-btn" onClick={() => open("correction")}>Ajukan koreksi</button></section>
   </>;
 }
 
@@ -231,7 +230,6 @@ function RequestModal({ kind, d, close }: { kind: Exclude<Req, null>; d: any; cl
       <div className="t-info"><Icon name="check" size={16} /><span><b>{d.consentDate ? "Persetujuan aktif" : "Persetujuan belum tercatat"}</b><br />{d.consentDate ? `Diberikan pada ${d.consentDate}.` : "Hubungi pendamping untuk mencatat persetujuan."}</span></div>
       <p style={{ margin: "14px 0 6px", fontWeight: 700 }}>Data Anda digunakan untuk:</p>
       <ul className="p-list"><li>Memantau perkembangan program Anda.</li><li>Menentukan pendampingan melalui tinjauan petugas.</li><li>Laporan gabungan lembaga tanpa identitas pribadi.</li></ul>
-      <p className="t-meta">Mengubah persetujuan tidak otomatis memengaruhi hak menerima bantuan. Untuk mengubahnya, ajukan keberatan atau hubungi pendamping.</p>
     </>}
     {kind === "help" && <>
       <div className="p-officer"><Avatar name={d.officer || "-"} size={44} /><div><b>{d.officer}</b><small>Pendamping program {d.program}</small></div></div>
