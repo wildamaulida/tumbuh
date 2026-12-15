@@ -44,13 +44,13 @@ export default function FieldApp({ onExit, onAction }: { onExit: () => void; onA
   const hour = new Date().getHours();
 
   const Person = ({ b, right }: { b: any; right?: React.ReactNode }) => <button className="f-row" onClick={() => setOpen(b.id)}>
-    <Avatar name={b.name} photo={b.photo} color={b.color} size={42} /><div><b>{b.name}</b><small>{b.program} · {b.id}</small>{b.reason && <small className="warn">{b.reason}</small>}</div>{right || <Icon name="chevron" size={18} />}</button>;
+    <Avatar name={b.name} photo={b.photo} color={b.color} size={42} /><div title={b.reason || ""}><b>{b.name}</b><small>{b.program}</small></div>{right || <Icon name="chevron" size={18} />}</button>;
 
   return <div className="f-stage">
     {user?.role !== "field" && <div className="f-preview-bar"><button className="t-btn t-btn-sm" onClick={onExit}>← Kembali ke dashboard</button><span>Pratinjau aplikasi petugas lapangan</span></div>}
     <div className="f-phone">
       <header className="f-top">
-        <Logo compact /><div className="f-top-title"><b>TUMBUH Field</b><small className={online ? "on" : "off"}><i />{online ? "Online" : "Offline — data disimpan di perangkat"}</small></div>
+        <Logo compact /><div className="f-top-title"><b>TUMBUH Field</b><small className={online ? "on" : "off"}><i />{online ? "Online" : "Offline"}</small></div>
         <NotificationBell className="f-bell" size={20} onNavigate={(p) => go(p === "checkin" ? "checkin" : p === "tasks" ? "tasks" : "home")} />
       </header>
 
@@ -64,7 +64,7 @@ export default function FieldApp({ onExit, onAction }: { onExit: () => void; onA
               <button onClick={() => go("checkin")} className={sched?.overdue.length ? "late" : ""}><b>{sched ? sched.overdue.length : "–"}</b><span>Check-in terlambat</span></button>
               <button onClick={() => go("checkin")}><b>{drafts.length}</b><span>Draft</span></button>
             </div>
-            <button className="f-cta" onClick={() => nav.checkin()}><Icon name="clipboard" size={22} /><span><b>Mulai Check-in</b><small>Formulir terpandu 6 langkah</small></span><Icon name="chevron" size={20} /></button>
+            <button className="f-cta" onClick={() => nav.checkin()}><Icon name="clipboard" size={22} /><span><b>Mulai Check-in</b></span><Icon name="chevron" size={20} /></button>
             <div className="f-quick"><button onClick={() => onAction("Tambah Mustahik")}><Icon name="plus" size={18} />Tambah Mustahik</button><button onClick={() => onAction("Catat Intervensi")}><Icon name="trend" size={18} />Catat Intervensi</button><button onClick={() => nav.baseline()}><Icon name="report" size={18} />Isi Baseline</button></div>
             {schedErr && <ErrorNote text={schedErr} retry={refresh} />}
             <section><div className="f-title"><h2>Tugas hari ini</h2><button onClick={() => go("tasks")}>Semua</button></div>
@@ -84,9 +84,9 @@ export default function FieldApp({ onExit, onAction }: { onExit: () => void; onA
 
           {tab === "checkin" && <div className="f-page">
             <h1 className="f-h1">Check-in</h1>
-            <button className="f-cta" onClick={() => nav.checkin()}><Icon name="plus" size={22} /><span><b>Check-in baru</b><small>Pilih mustahik lalu isi 6 langkah</small></span><Icon name="chevron" size={20} /></button>
+            <button className="f-cta" onClick={() => nav.checkin()}><Icon name="plus" size={22} /><span><b>Check-in baru</b></span><Icon name="chevron" size={20} /></button>
             {outbox.length > 0 && <section><div className="f-title"><h2>Menunggu dikirim ({outbox.length})</h2><button disabled={!online || syncing} onClick={() => sync()}>{syncing ? "Mengirim..." : "Kirim ulang"}</button></div>
-              {outbox.map((o: any) => <div key={o.body.clientId} className="f-act"><Icon name="sync" size={15} /><span><b>{o.name}</b><small>Disimpan {timeAgo(o.queuedAt)} · akan dikirim otomatis saat online</small></span></div>)}</section>}
+              {outbox.map((o: any) => <div key={o.body.clientId} className="f-act"><Icon name="sync" size={15} /><span><b>{o.name}</b><small>Disimpan {timeAgo(o.queuedAt)}</small></span></div>)}</section>}
             {drafts.length > 0 && <section><div className="f-title"><h2>Draft ({drafts.length})</h2></div>
               {drafts.map(([id, d]) => <div key={id} className="f-row static"><Icon name="report" size={18} /><div><b>{d.name || id}</b><small>Langkah {d.step + 1}/6 · disimpan {timeAgo(d.savedAt)}</small></div><button className="t-btn t-btn-sm t-btn-primary" onClick={() => nav.checkin(id)}>Lanjutkan</button><button className="t-icon-btn" aria-label="Hapus draft" onClick={() => { if (confirm(`Hapus draft check-in ${d.name || id}?`)) { dropDraft(id); setTick((x) => x + 1); } }}><Icon name="close" size={15} /></button></div>)}</section>}
             <section><div className="f-title"><h2>Perlu dikunjungi</h2></div>
@@ -98,7 +98,7 @@ export default function FieldApp({ onExit, onAction }: { onExit: () => void; onA
           {tab === "profile" && <div className="f-page">
             <div className="f-me"><Avatar name={user?.name || "-"} size={64} /><h1>{user?.name}</h1><p>{user?.title} · LAZ Tumbuh Bersama</p></div>
             <div className="f-menu">
-              <div><Icon name="users" size={18} /><span><b>Mustahik dampingan</b><small>{beneficiaries.length} orang · {[...new Set(beneficiaries.map((b) => b.program))].join(", ") || "-"}</small></span></div>
+              <div><Icon name="users" size={18} /><span><b>Mustahik dampingan</b><small>{beneficiaries.length} orang</small></span></div>
               <button onClick={() => sync()} disabled={syncing || !online}><Icon name="sync" size={18} /><span><b>Sinkronisasi data</b><small>{outbox.length ? `${outbox.length} menunggu dikirim` : "Semua data tersinkron"}</small></span><Icon name="chevron" size={16} /></button>
               <div><Icon name="shield" size={18} /><span><b>Privasi & keamanan</b><small>Akses tercatat di audit log</small></span></div>
               <button className="danger" onClick={() => { if (outbox.length && !confirm(`${outbox.length} check-in belum terkirim dan tetap tersimpan di perangkat ini. Keluar sekarang?`)) return; user?.role === "field" ? logout() : onExit(); }}><Icon name="logout" size={18} /><span><b>Keluar</b><small>Kembali ke halaman login</small></span></button>

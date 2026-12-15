@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../api";
-import { Icon, useData, useNav, Skeleton, Empty, StatCard, NOTIF_ICON, relTime, toast, type Notif } from "../core";
+import { Icon, useData, useNav, Skeleton, Empty, StatCard, NOTIF_ICON, toast, type Notif } from "../core";
 
 /** Pusat notifikasi: riwayat, status baca, dan filter kategori. */
 export default function NotificationsPage() {
@@ -38,7 +38,7 @@ export default function NotificationsPage() {
       {!data ? <Skeleton rows={6} height={36} /> : items.length === 0 ? <Empty icon="check" title={tab === "unread" ? "Semua notifikasi sudah dibaca" : "Tidak ada notifikasi"} text="Notifikasi baru muncul otomatis ketika ada penugasan, peringatan, atau tenggat." />
         : <div className="t-notif-list">{items.map((n) => <div key={n.key} className={"t-notif " + n.kind + (n.read ? " read" : "")}>
           <span className="ico"><Icon name={NOTIF_ICON[n.kind]} size={16} /></span>
-          <button className="body" onClick={() => open(n)}><b>{n.title}</b><small>{n.body}</small><em>{n.cat || "Info"}{n.time ? ` · ${relTime(n.time)}` : ""}</em></button>
+          <button className="body" title={n.body} onClick={() => open(n)}><b>{n.title}</b><small>{n.body}</small></button>
           {!n.read ? <button className="t-btn t-btn-sm t-btn-ghost" onClick={() => mark({ keys: [n.key] })}>Tandai dibaca</button> : <span className="t-meta">Dibaca</span>}
         </div>)}</div>}
     </section>

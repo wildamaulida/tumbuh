@@ -51,7 +51,7 @@ export default function BeneficiaryPortal({ onLogout, settings }: { onLogout: ()
       <Logo />
       <div className="t-org"><Avatar name={name} size={36} /><div><small>MUSTAHIK</small><b>{name}</b><em>{benId}</em></div></div>
       <nav className="t-nav"><div className="t-nav-label">Portal Saya</div>{NAV.map((n) => <button key={n.id} className={tab === n.id ? "active" : ""} aria-current={tab === n.id ? "page" : undefined} onClick={() => go(n.id)}><Icon name={n.icon} size={18} /><span>{n.label}</span></button>)}</nav>
-      <div className="p-safe"><Icon name="shield" size={18} /><div><b>Data Anda milik Anda</b><p>Anda dapat melihat, mengoreksi, dan mengatur persetujuan penggunaan data.</p></div></div>
+      <div className="p-safe"><Icon name="shield" size={18} /><div><b>Data Anda milik Anda</b></div></div>
       <div className="t-side-foot"><Avatar name={name} size={34} /><div><b>{name}</b><small>{d?.program || "Mustahik"}</small></div><button aria-label="Keluar" title="Keluar" onClick={onLogout}><Icon name="logout" size={17} /></button></div>
     </aside>
     <main className="t-main">
@@ -99,7 +99,6 @@ function Home({ d, name, go, open }: { d: any; name: string; go: (t: Tab) => voi
       <div>
         <span className="eyebrow">PERJALANAN ANDA · {d.program.toUpperCase()}</span>
         <h1>{d.stage === "Graduated" ? `Selamat, ${name.split(" ")[0]}!` : `Halo, ${name.split(" ")[0]}. Usaha Anda terus bertumbuh.`}</h1>
-        <p>{STAGE_TEXT[d.stage]}</p>
         <div className="t-actions"><button className="t-btn t-btn-primary" onClick={() => go("progress")}>Lihat perkembangan saya <Icon name="chevron" size={15} /></button><button className="t-btn p-ghost" onClick={() => go("history")}>Riwayat bantuan</button></div>
       </div>
       <div className="p-hero-stat"><small>Tahap saat ini</small><b>{d.stage}</b><span>Tahap {idx + 1} dari {STAGES.length}</span><div className="t-progress"><span style={{ width: `${d.progress}%` }} /></div></div>
@@ -112,9 +111,7 @@ function Home({ d, name, go, open }: { d: any; name: string; go: (t: Tab) => voi
       </section>
       <section className="t-card p-agenda">
         <div className="t-card-head"><div><h2>Kunjungan berikutnya</h2></div>{next && <span className="t-date"><b>{next.getDate()}</b><span>{next.toLocaleDateString("id-ID", { month: "short" }).toUpperCase()}</span></span>}</div>
-        {next ? <p><b>{d.officer}</b> dijadwalkan mengunjungi usaha Anda sekitar <b>{next.toLocaleDateString("id-ID", { day: "numeric", month: "long" })}</b>.{late && " Jadwal ini sudah lewat — pendamping akan segera menghubungi Anda."}</p>
-          : <p>Pendamping <b>{d.officer}</b> akan menghubungi Anda untuk kunjungan pertama.</p>}
-        <p className="t-meta">Kunjungan terakhir: {d.lastMonitoring || "belum ada"}</p>
+        <p><b>{d.officer}</b>{next ? <> · {next.toLocaleDateString("id-ID", { day: "numeric", month: "long" })}{late && <> <Badge tone="amber" dot={false}>Lewat jadwal</Badge></>}</> : " · menunggu jadwal"}</p>
         <button className="t-btn" onClick={() => open("help")}><Icon name="users" size={16} /> Hubungi pendamping</button>
       </section>
     </div>
@@ -122,7 +119,7 @@ function Home({ d, name, go, open }: { d: any; name: string; go: (t: Tab) => voi
     <section className="t-card">
       <div className="t-card-head"><div><h2>Ringkasan kondisi</h2></div><button className="t-btn t-btn-sm" onClick={() => go("progress")}>Detail</button></div>
       <div className="p-tiles">{keys.map((c: any) => <div key={c.key}><small>{FRIENDLY[c.key] || c.label}</small><b>{c.latest == null ? "Belum dicatat" : rp(c.latest)}</b>
-        {c.change != null && c.baseline != null ? <em className={c.change > 0 ? "up" : c.change < 0 ? "down" : ""}>{c.change > 0 ? "▲ Naik" : c.change < 0 ? "▼ Turun" : "Tetap"}{c.changePct != null && c.change !== 0 ? ` ${Math.abs(c.changePct)}%` : ""} dari awal ({rp(c.baseline, true)})</em> : <em>Belum ada pembanding</em>}</div>)}</div>
+        {c.change != null && c.baseline != null ? <em className={c.change > 0 ? "up" : c.change < 0 ? "down" : ""}>{c.change > 0 ? "▲ Naik" : c.change < 0 ? "▼ Turun" : "Tetap"}{c.changePct != null && c.change !== 0 ? ` ${Math.abs(c.changePct)}%` : ""}</em> : null}</div>)}</div>
     </section>
 
     <section className="t-card">
@@ -130,7 +127,7 @@ function Home({ d, name, go, open }: { d: any; name: string; go: (t: Tab) => voi
       <div className="p-quick">
         {([["trend", "Lihat perkembangan", "Ringkasan perubahan kondisi Anda", () => go("progress")], ["clipboard", "Riwayat bantuan", "Bantuan dan pendampingan yang tercatat", () => go("history")],
           ["shield", "Persetujuan data", "Lihat izin penggunaan data", () => open("consent")], ["settings", "Ajukan koreksi", "Laporkan data yang kurang tepat", () => open("correction")]] as [IconName, string, string, () => void][])
-          .map(([icon, t, s, fn]) => <button key={t} onClick={fn}><span><Icon name={icon} size={19} /></span><div><b>{t}</b><small>{s}</small></div><Icon name="chevron" size={16} /></button>)}
+          .map(([icon, t, , fn]) => <button key={t} onClick={fn}><span><Icon name={icon} size={19} /></span><div><b>{t}</b></div><Icon name="chevron" size={16} /></button>)}
       </div>
     </section>
   </>;
@@ -151,7 +148,7 @@ function Progress({ d, open }: { d: any; open: (r: Req) => void }) {
     <PageHead title="Perkembangan saya" text="Perubahan kondisi usaha dan keluarga dibanding saat pertama bergabung, dalam bahasa sederhana." />
     <div className="p-grid wide">
       <section className="t-card">
-        <div className="t-card-head"><div><h2>Omzet usaha</h2><p>{cks.length ? `${cks.length} kunjungan terakhir` : "Belum ada kunjungan"}</p></div></div>
+        <div className="t-card-head"><div><h2>Omzet usaha</h2></div></div>
         {cks.length ? <LineChart points={series("revenue")} format={(v) => rp(v, true)} color="#10B981" height={220} /> : <Empty icon="trend" title="Belum ada data" text="Grafik muncul setelah kunjungan pertama." />}
       </section>
       <section className="t-card">
@@ -184,8 +181,8 @@ function History({ d, onOpen, open }: { d: any; onOpen: (e: Event) => void; open
   return <>
     <PageHead title="Riwayat bantuan & pendampingan" text="Semua dukungan dan kunjungan yang tercatat dalam program Anda." />
     <div className="p-grid wide">
-      <section className="t-card"><div className="p-timeline">{events.map((e, i) => <button key={i} onClick={() => onOpen(e)}><span className={"t-badge t-" + e.tone}><Icon name={e.icon} size={15} /></span><div><small>{e.date}</small><b>{e.title}</b><p>{e.text}</p></div><Icon name="chevron" size={16} /></button>)}</div></section>
-      <aside className="t-card p-note"><Icon name="shield" size={22} /><h2>Catatan Anda tersimpan</h2><p>Catatan baru tidak menimpa catatan sebelumnya, sehingga perjalanan program Anda tetap dapat ditelusuri.</p><button className="t-btn" onClick={() => open("correction")}>Ada data yang kurang tepat?</button></aside>
+      <section className="t-card"><div className="p-timeline">{events.map((e, i) => <button key={i} onClick={() => onOpen(e)}><span className={"t-badge t-" + e.tone}><Icon name={e.icon} size={15} /></span><div><small>{e.date}</small><b>{e.title}</b></div><Icon name="chevron" size={16} /></button>)}</div></section>
+      <aside className="t-card p-note"><Icon name="shield" size={22} /><h2>Ada data yang kurang tepat?</h2><button className="t-btn" onClick={() => open("correction")}>Ajukan koreksi</button></aside>
     </div>
   </>;
 }
@@ -200,7 +197,7 @@ function Profile({ d, name, open }: { d: any; name: string; open: (r: Req) => vo
       <section className="t-card"><div className="t-card-head"><div><h2>Privasi & bantuan</h2></div></div>
         <div className="p-quick single">{([["shield", "Persetujuan & privasi", d.consentDate ? `Aktif sejak ${d.consentDate}` : "Belum tercatat", "consent"], ["settings", "Koreksi data", "Ajukan perbaikan informasi", "correction"],
           ["users", "Pendamping saya", `${d.officer} · Petugas lapangan`, "help"], ["alert", "Ajukan keberatan", "Sampaikan keberatan atas data atau proses", "objection"]] as [IconName, string, string, Req][])
-          .map(([icon, t, s, r]) => <button key={t} onClick={() => open(r)}><span><Icon name={icon} size={19} /></span><div><b>{t}</b><small>{s}</small></div><Icon name="chevron" size={16} /></button>)}</div></section>
+          .map(([icon, t, , r]) => <button key={t} onClick={() => open(r)}><span><Icon name={icon} size={19} /></span><div><b>{t}</b></div><Icon name="chevron" size={16} /></button>)}</div></section>
     </div>
   </>;
 }

@@ -71,11 +71,9 @@ export default function Graduation() {
             {shown.map((c) => <div key={c.id} className="t-row">
               <div className="t-row-main">
                 <button className="t-expand t-who" onClick={() => setOpen(open === c.id ? null : c.id)} aria-expanded={open === c.id}>
-                  <Avatar name={c.name} photo={c.photo} color={c.color} size={36} /><div><b>{c.name}</b><small>{c.program} · {c.officer}</small></div></button>
-                <div className="t-line"><Badge tone={STAGE_TONE[c.stage]}>{c.stage}</Badge>{c.candidate && <Badge tone="green" dot={false}>Kandidat</Badge>}
-                  <small>{c.months} bln di program · {c.netPct == null ? "pendapatan belum terukur" : `pendapatan bersih ${c.netPct > 0 ? "+" : ""}${c.netPct}%`}</small></div>
-                <div className="t-line"><div className="t-dots" title={c.dims.map((x) => `${x.name}: ${x.status}`).join("\n")}>{c.dims.map((x) => <i key={x.name} className={x.status === "Terpenuhi" ? "ok" : x.status === "Data kurang" ? "gap" : ""} />)}<b>{c.met}/{c.total}</b></div>
-                  <small>{c.recommendation}</small></div>
+                  <Avatar name={c.name} photo={c.photo} color={c.color} size={36} /><div title={`${c.program} · ${c.officer}`}><b>{c.name}</b><small>{c.program}</small></div></button>
+                <div className="t-line" title={`${c.months} bln di program · ${c.netPct == null ? "pendapatan belum terukur" : `pendapatan bersih ${c.netPct > 0 ? "+" : ""}${c.netPct}%`}`}><Badge tone={STAGE_TONE[c.stage]}>{c.stage}</Badge></div>
+                <div className="t-line"><div className="t-dots" title={[c.recommendation, ...c.dims.map((x) => `${x.name}: ${x.status}`)].join("\n")}>{c.dims.map((x) => <i key={x.name} className={x.status === "Terpenuhi" ? "ok" : x.status === "Data kurang" ? "gap" : ""} />)}<b>{c.met}/{c.total}</b></div></div>
                 <div className="t-actions"><button className="t-btn t-btn-sm" onClick={() => nav.openBen(c.id)}>Detail</button>
                   {isMgr && <button className="t-btn t-btn-sm t-btn-primary" onClick={() => setEvalFor(c)}>Evaluasi</button>}</div>
               </div>
@@ -88,10 +86,10 @@ export default function Graduation() {
 
         {tab === "graduated" && (!d ? <Skeleton rows={6} /> : d.graduated.length === 0 ? <Empty icon="award" title="Belum ada mustahik graduated" /> :
           <div className="t-table-wrap"><table className="t-table"><thead><tr><th>Mustahik</th><th>Program</th><th>Graduated sejak</th><th>Lama di program</th><th>Kunjungan terakhir</th><th /></tr></thead>
-            <tbody>{d.graduated.map((g) => <tr key={g.id} onClick={() => nav.openBen(g.id)}><td><b>{g.name}</b><small>{g.id}</small></td><td>{g.program}<small>{g.officer}</small></td><td>{g.since}</td><td>{g.months} bulan</td><td>{g.lastMonitoring || "-"}</td><td><Icon name="chevron" size={16} /></td></tr>)}</tbody></table></div>)}
+            <tbody>{d.graduated.map((g) => <tr key={g.id} onClick={() => nav.openBen(g.id)}><td><b>{g.name}</b></td><td>{g.program}</td><td>{g.since}</td><td>{g.months} bulan</td><td>{g.lastMonitoring || "-"}</td><td><Icon name="chevron" size={16} /></td></tr>)}</tbody></table></div>)}
 
         {tab === "history" && (!d ? <Skeleton rows={6} /> : d.graduations.length === 0 ? <Empty icon="clipboard" title="Belum ada keputusan graduasi tercatat" text="Keputusan graduasi yang disetujui manajer akan muncul di sini beserta alasannya." /> :
-          <div className="t-feed">{d.graduations.map((g, i) => <button key={i} className="t-list-row" onClick={() => nav.openBen(g.id)}><Icon name="award" size={18} /><div><b>{g.name} · {g.from} → Graduated</b><small>{g.date} · disetujui {g.actor}{g.reason ? ` · "${g.reason}"` : ""}</small></div><Icon name="chevron" size={16} /></button>)}</div>)}
+          <div className="t-feed">{d.graduations.map((g, i) => <button key={i} className="t-list-row" onClick={() => nav.openBen(g.id)}><Icon name="award" size={18} /><div><b>{g.name} · {g.from} → Graduated</b><small title={g.reason || ""}>{g.date} · {g.actor}</small></div><Icon name="chevron" size={16} /></button>)}</div>)}
       </section>
 
       <aside className="t-card">

@@ -68,11 +68,11 @@ export default function QualityPage() {
         <div className="t-table-wrap"><table className="t-table">
           <thead><tr><th>Mustahik</th><th>Masalah</th><th>Petugas</th><th></th></tr></thead>
           <tbody>{paged.rows.map((i, n) => <tr key={i.id + i.type + n} style={{ cursor: "default" }}>
-            <td><button className="t-link" onClick={() => nav.openBen(i.id)}><b>{i.name}</b></button><small>{i.program}</small></td>
-            <td title={`${i.detail} — ${i.fix}`}><Badge tone={TONE[i.type]}>{i.label}</Badge><small>{i.detail}</small></td>
+            <td><button className="t-link" onClick={() => nav.openBen(i.id)}><b>{i.name}</b></button></td>
+            <td title={`${i.detail} — ${i.fix}`}><Badge tone={TONE[i.type]}>{i.label}</Badge></td>
             <td>{i.officer}</td>
             <td style={{ textAlign: "right" }}>{(manager || (i.type === "officer" && user?.role === "admin")) && <button className="t-btn t-btn-sm" onClick={() => fixAction(i)}>
-              {i.type === "officer" ? "Alihkan petugas" : i.type === "baseline" ? "Isi baseline" : "Tugaskan"}</button>}</td>
+              {i.type === "officer" ? "Alihkan" : i.type === "baseline" ? "Isi baseline" : "Tugaskan"}</button>}</td>
           </tr>)}</tbody></table></div>
         <Pager {...paged} suffix="temuan" />
       </>}

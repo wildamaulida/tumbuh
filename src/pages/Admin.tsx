@@ -65,11 +65,11 @@ export function AdminDashboard() {
       <section className="t-card">
         <div className="t-card-head"><div><h2>Perlu Ditinjau</h2></div></div>
         {!users ? <Skeleton rows={4} /> : attention.length === 0 ? <Empty icon="check" title="Semua beres" text="Tidak ada konfigurasi yang perlu ditinjau." />
-          : attention.map((a, i) => <button key={i} className="t-list-row" onClick={a.go}><span className={"t-" + a.tone}><Icon name={a.icon} size={16} /></span><div><b>{a.title}</b><p>{a.text}</p></div><Icon name="chevron" size={15} /></button>)}
+          : attention.map((a, i) => <button key={i} className="t-list-row" title={a.text} onClick={a.go}><span className={"t-" + a.tone}><Icon name={a.icon} size={16} /></span><div><b>{a.title}</b></div><Icon name="chevron" size={15} /></button>)}
       </section>
       <section className="t-card">
         <div className="t-card-head"><div><h2>Aktivitas Sistem Terbaru</h2></div><button className="t-btn t-btn-sm" onClick={() => nav.go("audit")}>Audit log</button></div>
-        {!audit ? <Skeleton rows={6} /> : audit.rows.slice(0, 7).map((r) => <div key={r.id} className="t-list-row"><Avatar name={r.actor} size={32} /><div><b>{r.actor} · <span style={{ fontWeight: 500 }}>{r.action}</span></b><p>{r.target}</p></div><em>{r.when}</em></div>)}
+        {!audit ? <Skeleton rows={6} /> : audit.rows.slice(0, 6).map((r) => <div key={r.id} className="t-list-row" title={r.target}><Avatar name={r.actor} size={32} /><div><b>{r.actor}</b><p>{r.action}</p></div><em>{r.when}</em></div>)}
       </section>
     </div>
     <ProgramTable programs={programs} title="Ringkasan Program" />
@@ -290,16 +290,15 @@ export function IndicatorsPage() {
       return <section key={cat} className="t-card t-section">
         <div className="t-card-head"><div><h2><Icon name={CAT_ICON[cat] || "chart"} size={17} /> {cat}</h2></div></div>
         <div className="t-table-wrap"><table className="t-table wrap-head">
-          <thead><tr><th>Indikator</th><th>Metode skor</th><th>Bobot</th><th>Skor</th><th>Status</th>{admin && <th></th>}</tr></thead>
+          <thead><tr><th>Indikator</th><th className="col-opt">Metode skor</th><th>Bobot</th><th>Skor</th><th>Status</th>{admin && <th></th>}</tr></thead>
           <tbody>{list.map((i) => { const sc = scoreOf.get(i.id); return <tr key={i.id} style={{ cursor: admin ? "pointer" : "default" }} onClick={() => admin && setEdit(i)}>
-            <td className="wrap" style={{ minWidth: 220 }} title={i.description || ""}><b>{i.name}</b><small>{i.frequency}{i.unit ? ` · ${i.unit}` : ""}</small></td>
-            <td className="wrap">{i.scoring || "–"}</td><td><b>{i.weight ?? 0}</b></td>
+            <td className="wrap" title={[i.description, `${i.frequency}${i.unit ? ` · ${i.unit}` : ""}`].filter(Boolean).join("\n")}><b>{i.name}</b></td>
+            <td className="wrap col-opt">{i.scoring || "–"}</td><td><b>{i.weight ?? 0}</b></td>
             <td>{sc?.score != null ? bar(sc.score) : <span className="t-meta" title={sc?.note || ""}>–</span>}</td>
             <td><Badge tone={IND_TONE[i.status]}>{i.status}</Badge></td>
             {admin && <td onClick={(e) => e.stopPropagation()} style={{ textAlign: "right" }}>
               {i.status === "Menunggu Validasi" && <button className="t-btn t-btn-sm t-btn-primary" onClick={() => quick(i, "Aktif")}>Validasi</button>}
-              {i.status === "Aktif" && <button className="t-btn t-btn-sm" onClick={() => quick(i, "Nonaktif")}>Nonaktifkan</button>}
-              {(i.status === "Nonaktif" || i.status === "Draft") && <button className="t-btn t-btn-sm" onClick={() => quick(i, i.status === "Draft" ? "Menunggu Validasi" : "Aktif")}>{i.status === "Draft" ? "Ajukan validasi" : "Aktifkan"}</button>}
+              {i.status !== "Menunggu Validasi" && <button className="t-btn t-btn-sm" onClick={() => setEdit(i)}>Ubah</button>}
             </td>}
           </tr>; })}</tbody></table></div>
       </section>;

@@ -810,3 +810,10 @@ button.t-list-row svg:last-child { align-self: center; color: #98A2B3; }
   .t-sched-row > .t-sched-badges { display: none; }
   .t-sched-row:not(:has(> .t-date)) { grid-template-columns: minmax(0, 1fr) auto; }
 }
+
+/* Clean pass 3 */
+button.body { min-width: 0; }
+button.body small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.t-notif-list { grid-template-columns: minmax(0, 1fr); }
+.t-notif { min-width: 0; }
+.t-notif .body { flex: 1 1 auto; }

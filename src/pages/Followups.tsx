@@ -72,8 +72,8 @@ export default function Followups() {
         </div>; })}</div>
         : list.length === 0 ? <Empty icon="search" title="Tidak ada tugas pada filter ini" /> :
         <div className="t-table-wrap"><table className="t-table"><thead><tr><th>Tugas</th><th>Mustahik</th><th>Petugas</th><th>Tenggat</th><th>Prioritas</th><th>Status</th></tr></thead>
-          <tbody>{list.map((t) => <tr key={t.id} onClick={() => setOpen(t)}><td className="wrap"><b>{t.title}</b><small>{t.category || "-"}</small></td><td>{t.beneficiary_name}<small>{t.program}</small></td><td>{t.officer}</td>
-            <td style={late(t) ? { color: "#DC2626", fontWeight: 600 } : undefined}>{t.dueLabel}{late(t) && <small style={{ color: "#DC2626" }}>Lewat {days(t.due, today)} hari</small>}</td>
+          <tbody>{list.map((t) => <tr key={t.id} onClick={() => setOpen(t)}><td className="wrap" title={t.category || ""}><b>{t.title}</b></td><td title={t.program}>{t.beneficiary_name}</td><td>{t.officer}</td>
+            <td style={late(t) ? { color: "#DC2626", fontWeight: 600 } : undefined}>{t.dueLabel}</td>
             <td><Badge tone={PRI_TONE[t.priority]}>{t.priority}</Badge></td><td><Badge tone={t.status === "COMPLETED" ? "green" : t.status === "NEEDS REVIEW" ? "amber" : "gray"} dot={false}>{LABEL[t.status]}</Badge></td></tr>)}</tbody></table></div>}
     </section>
     {open && <TaskModal t={tasks.find((x) => x.id === open.id) || open} isMgr={isMgr} officers={officers} close={() => setOpen(null)} />}
@@ -84,9 +84,8 @@ function TaskCard({ t, late, onOpen }: { t: Task; late: boolean; onOpen: () => v
   const returned = t.status === "IN PROGRESS" && !!t.decision;
   return <button className={"t-task" + (returned ? " returned" : "")} onClick={onOpen}>
     <div className="top"><Badge tone={PRI_TONE[t.priority]}>{t.priority}</Badge><span className={"due" + (late ? " late" : "")}>{late ? "Lewat · " : ""}{t.dueLabel}</span></div>
-    <b>{t.title}</b><small>{t.beneficiary_name} · {t.program}</small>
-    <small><Icon name="person" size={12} /> {t.officer}{t.category ? ` · ${t.category}` : ""}</small>
-    {returned && <small style={{ color: "#B45309", fontWeight: 600 }}>Dikembalikan untuk diperbaiki</small>}
+    <b>{t.title}</b><small>{t.beneficiary_name} · {t.officer}</small>
+    {returned && <small style={{ color: "#B45309", fontWeight: 600 }}>Dikembalikan</small>}
   </button>;
 }
 
