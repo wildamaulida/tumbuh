@@ -356,7 +356,7 @@ export default function App() {
           <GlobalSearch onBen={(id)=>setPage("ben/"+id)} onGo={(p,program)=>{if(program)nav.listBen({program});else setPage(p);}}/>
           <div className="t-top-actions">
             <span className="t-chip-btn" title="Konteks program aktif" style={{cursor:"default"}}><Icon name="chart" size={15}/><span className="lbl">{filters.program}</span></span>
-            {role==="manager"&&<button className="t-chip-btn" onClick={()=>setMobile(true)} title="Pratinjau aplikasi petugas lapangan"><Icon name="clipboard" size={15}/><span className="lbl">Field App</span></button>}
+            
             <NotificationBell onNavigate={(p)=>setPage(p)} onAll={()=>setPage("notifications")}/>
             <div className="t-profile"><button aria-label="Menu profil" aria-expanded={profileMenu} onClick={()=>setProfileMenu(!profileMenu)}><Avatar name={user?.name||"-"} size={32}/><div><b>{user?.name}</b><small>{user?.title}</small></div><Icon name="chevron" size={14}/></button>
               {profileMenu&&<div className="t-menu" role="menu"><div className="head"><b>{user?.name}</b><small>{user?.email}</small></div><button role="menuitem" onClick={()=>setPage(home(role))}><Icon name="grid" size={16}/> Dashboard</button><button role="menuitem" onClick={()=>setPage("settings")}><Icon name="settings" size={16}/> Pengaturan</button><button role="menuitem" className="danger" onClick={logout}><Icon name="logout" size={16}/> Keluar</button></div>}</div>

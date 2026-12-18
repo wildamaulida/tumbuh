@@ -70,7 +70,6 @@ export default function Dashboard() {
           <option>Semua Program</option>{programs.map((p) => <option key={p}>{p}</option>)}</select>
         <select className="t-select" aria-label="Rentang waktu" value={filters.months} onChange={(e) => setFilters({ ...filters, months: Number(e.target.value) })}>
           <option value={3}>3 bulan terakhir</option><option value={6}>6 bulan terakhir</option><option value={12}>12 bulan terakhir</option></select>
-        {user?.role === "manager" && <button className="t-btn t-btn-primary" onClick={() => nav.checkin()}><Icon name="clipboard" size={16} /> Mulai Check-in</button>}
         <button className="t-btn" onClick={() => nav.listBen({ risk: "Perlu tindakan" })}><Icon name="alert" size={16} /> Tinjau Prioritas</button>
       </div>
     </section>

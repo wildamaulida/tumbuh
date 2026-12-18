@@ -22,7 +22,7 @@ export default function QualityPage() {
   const manager = user?.role === "manager";
   const fixAction = (i: Issue) => {
     if (i.type === "officer" && user?.role === "admin") return nav.go("users");
-    if (i.type === "baseline" && manager) return nav.baseline(i.id);
+    if (i.type === "baseline" && manager) return nav.followup(i.id, { title: `Isi baseline: ${i.name}`, priority: "Sedang", category: "Verifikasi data", instruction: i.fix, issueType: "data" });
     if (i.type === "overdue" && manager) return nav.followup(i.id, { title: `Jadwalkan kunjungan: ${i.name}`, priority: "Tinggi", category: "Kunjungan", instruction: i.fix, issueType: "overdue" });
     if (manager) return nav.followup(i.id, { title: `Perbaiki data: ${i.label}`, priority: "Sedang", category: "Verifikasi data", instruction: `${i.detail}. ${i.fix}.`, issueType: "data" });
     nav.openBen(i.id);
@@ -72,7 +72,7 @@ export default function QualityPage() {
             <td title={`${i.detail} — ${i.fix}`}><Badge tone={TONE[i.type]}>{i.label}</Badge></td>
             <td>{i.officer}</td>
             <td style={{ textAlign: "right" }}>{(manager || (i.type === "officer" && user?.role === "admin")) && <button className="t-btn t-btn-sm" onClick={() => fixAction(i)}>
-              {i.type === "officer" ? "Alihkan" : i.type === "baseline" ? "Isi baseline" : "Tugaskan"}</button>}</td>
+              {i.type === "officer" ? "Alihkan" : "Tugaskan"}</button>}</td>
           </tr>)}</tbody></table></div>
         <Pager {...paged} suffix="temuan" />
       </>}

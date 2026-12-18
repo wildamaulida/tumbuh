@@ -133,7 +133,7 @@ export function BeneficiaryDetail({ id }: { id: string }) {
           <button className="t-btn" disabled={busy} onClick={exportJourney}><Icon name="download" size={16} /> Ekspor</button>
           {isMgr && <button className="t-btn" onClick={() => nav.followup(d.id)}><Icon name="tasks" size={16} /> Jadwalkan Tindak Lanjut</button>}
           {isMgr && <button className="t-btn" onClick={() => setStageOpen(true)}><Icon name="award" size={16} /> Evaluasi Kemandirian</button>}
-          {(isMgr || user?.role === "field") && <button className="t-btn t-btn-primary" onClick={() => nav.checkin(d.id)}><Icon name="clipboard" size={16} /> Mulai Check-in</button>}
+          {user?.role === "field" && <button className="t-btn t-btn-primary" onClick={() => nav.checkin(d.id)}><Icon name="clipboard" size={16} /> Mulai Check-in</button>}
         </div>
       </div>
       <div className="t-facts">
@@ -188,7 +188,7 @@ export function BeneficiaryDetail({ id }: { id: string }) {
     </div>}
 
     {tab === "Baseline" && <section className="t-card"><div className="t-card-head"><div><h2>Baseline Sosial-Ekonomi</h2></div><SampleNote show={!!d.baseline?.is_sample} /></div>
-      {!d.baseline ? <Empty icon="report" title="Baseline belum diisi" text="Lakukan asesmen baseline agar perkembangan dapat dibandingkan." action={(isMgr || user?.role === "field") ? <button className="t-btn t-btn-primary" onClick={() => nav.baseline(d.id)}>Isi Baseline</button> : undefined} /> :
+      {!d.baseline ? <Empty icon="report" title="Baseline belum diisi" text="Lakukan asesmen baseline agar perkembangan dapat dibandingkan." action={user?.role === "field" ? <button className="t-btn t-btn-primary" onClick={() => nav.baseline(d.id)}>Isi Baseline</button> : undefined} /> :
         <div className="t-kv" style={{ gridTemplateColumns: "repeat(3,minmax(0,1fr))" }}>
           {[["Tanggal asesmen", d.baseline.date], ["Petugas", d.baseline.officer], ["Jenis usaha", d.baseline.business], ["Lama usaha", d.baseline.business_age], ["Tanggungan", d.baseline.dependents ? `${d.baseline.dependents} orang` : null],
             ["Kebutuhan dasar", d.baseline.basic_needs], ["Omzet / bulan", d.baseline.revenue != null ? rp(d.baseline.revenue) : null], ["Biaya usaha / bulan", d.baseline.expenses != null ? rp(d.baseline.expenses) : null],
@@ -204,7 +204,7 @@ export function BeneficiaryDetail({ id }: { id: string }) {
     </section>}
 
     {tab === "Monitoring" && <section className="t-card"><div className="t-card-head"><div><h2>Riwayat Monitoring</h2></div></div>
-      {cks.length === 0 ? <Empty icon="clipboard" title="Belum ada check-in" action={(isMgr || user?.role === "field") ? <button className="t-btn t-btn-primary" onClick={() => nav.checkin(d.id)}>Mulai Check-in</button> : undefined} /> :
+      {cks.length === 0 ? <Empty icon="clipboard" title="Belum ada check-in" action={user?.role === "field" ? <button className="t-btn t-btn-primary" onClick={() => nav.checkin(d.id)}>Mulai Check-in</button> : undefined} /> :
         <div className="t-table-wrap"><table className="t-table"><thead><tr><th>Tanggal</th><th>Petugas</th><th>Kondisi usaha</th><th>Pendapatan</th><th className="num">Omzet</th><th className="num">Pendapatan RT</th><th>Kelengkapan</th></tr></thead>
           <tbody>{cks.map((c) => <tr key={c.id} style={{ cursor: "default" }}><td>{c.date}{<small>Dikirim {new Date(c.created_at.replace(" ", "T") + "Z").toLocaleString("id-ID", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}</small>}</td><td>{c.officer}</td><td>{c.business_condition}</td>
             <td><Badge tone={c.income_change?.startsWith("Meningkat") ? "green" : c.income_change?.startsWith("Menurun") ? "red" : "gray"} dot={false}>{c.income_change}</Badge></td>

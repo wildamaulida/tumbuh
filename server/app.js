@@ -230,7 +230,7 @@ app.post("/api/beneficiaries", auth, allow("field", "manager", "admin"), async (
 
 // ---------- check-ins, interventions, baselines ----------
 // Check-in selalu disimpan sebagai catatan BARU (riwayat tidak pernah ditimpa).
-app.post("/api/checkins", auth, allow("field", "manager"), async (req, res) => {
+app.post("/api/checkins", auth, allow("field"), async (req, res) => {
   const body = req.body || {};
   const b = await db.prepare("SELECT * FROM beneficiaries WHERE id = ?").get(clean(body.beneficiaryId, 20));
   if (!b) return res.status(400).json({ error: "Mustahik tidak ditemukan." });
@@ -272,7 +272,7 @@ app.post("/api/checkins", auth, allow("field", "manager"), async (req, res) => {
   res.status(201).json({ ok: true, id: info.lastInsertRowid, completeness: completeness(row) });
 });
 
-app.post("/api/interventions", auth, allow("field", "manager"), async (req, res) => {
+app.post("/api/interventions", auth, allow("field"), async (req, res) => {
   const id = clean(req.body.beneficiaryId, 20);
   const target = await db.prepare("SELECT * FROM beneficiaries WHERE id = ?").get(id);
   if (!target) return res.status(400).json({ error: "Mustahik tidak ditemukan." });
@@ -283,7 +283,7 @@ app.post("/api/interventions", auth, allow("field", "manager"), async (req, res)
   res.status(201).json({ ok: true });
 });
 
-app.post("/api/baselines", auth, allow("field", "manager"), async (req, res) => {
+app.post("/api/baselines", auth, allow("field"), async (req, res) => {
   const bid = clean(req.body.beneficiaryId, 20);
   const target = bid ? await db.prepare("SELECT * FROM beneficiaries WHERE id = ?").get(bid) : null;
   if (bid && !target) return res.status(400).json({ error: "Mustahik tidak ditemukan." });

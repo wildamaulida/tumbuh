@@ -13,7 +13,8 @@ export default function Monitoring() {
   const nav = useNav();
   const [tab, setTab] = useState<"overdue" | "upcoming" | "completed" | "additional">("overdue");
   const [s, loading, error] = useApi<Schedule | null>(`/api/monitoring/schedule?program=${encodeURIComponent(filters.program)}`, null);
-  const canCheckin = user?.role === "manager" || user?.role === "field";
+  const canCheckin = user?.role === "field";
+  const isMgr = user?.role === "manager";
   const drafts = Object.entries(getDrafts());
   const queued = Object.keys(getOutbox()).length;
   const tabs: [typeof tab, string, number][] = [["overdue", "Terlambat & jatuh tempo", s?.overdue.length ?? 0], ["upcoming", "Mendatang", s?.upcoming.length ?? 0], ["completed", "Selesai (30 hari)", s?.completed.length ?? 0], ["additional", "Perlu kunjungan tambahan", s?.additional.length ?? 0]];
@@ -40,7 +41,9 @@ export default function Monitoring() {
             <div className={"t-date" + (late ? " late" : "")}><b>{d.getDate()}</b><span>{MON[d.getMonth()]}</span></div>
             <div style={{ display: "flex", gap: 10, alignItems: "center", minWidth: 0 }}><Avatar name={b.name} photo={b.photo} color={b.color} size={34} /><div style={{ minWidth: 0 }}><b style={{ fontSize: 14 }}>{b.name}</b><small style={{ display: "block", color: "var(--c-text-2)", fontSize: 12.5 }}>{b.program}</small></div></div>
             <div className="t-sched-badges">{late ? <Badge tone="red">Terlambat {b.daysLate} hari</Badge> : <Badge tone="blue" dot={false}>{-b.daysLate} hari lagi</Badge>}</div>
-            <div className="t-actions">{canCheckin ? <button className="t-btn t-btn-sm t-btn-primary" onClick={() => nav.checkin(b.id)}>Mulai Check-in</button> : <button className="t-btn t-btn-sm" onClick={() => nav.openBen(b.id)}>Lihat</button>}</div>
+            <div className="t-actions">{canCheckin ? <button className="t-btn t-btn-sm t-btn-primary" onClick={() => nav.checkin(b.id)}>Mulai Check-in</button>
+              : isMgr && tab !== "upcoming" ? <button className="t-btn t-btn-sm t-btn-primary" onClick={() => nav.followup(b.id, { title: `Jadwalkan kunjungan: ${b.name}`, priority: "Tinggi", category: "Kunjungan", issueType: "overdue" })}>Tugaskan</button>
+              : <button className="t-btn t-btn-sm" onClick={() => nav.openBen(b.id)}>Lihat</button>}</div>
           </div>; })}
         {list.length > 40 && <p className="t-meta" style={{ marginTop: 10 }}>Menampilkan 40 dari {list.length}.</p>}
       </section>
