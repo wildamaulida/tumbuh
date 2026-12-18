@@ -1,5 +1,6 @@
 import { useState } from "react";
 import IntelligencePanel from "./Intelligence";
+import ProgramGallery from "./ProgramGallery";
 import { Icon, type IconName, useData, useApi, useNav, Badge, Skeleton, Empty, ErrorNote, SampleNote, LineChart, rp, fmtNum, timeAgo, STAGE_COLOR, RISK_TONE } from "../core";
 
 type Kpi = { key: string; label: string; value: number; prev: number; change: number; changePct: number | null; unit: string; note: string; good: "up" | "down"; pp?: boolean };
@@ -85,6 +86,8 @@ export default function Dashboard() {
           </button>
         : <div key={k.key} className="t-kpi"><Skeleton rows={3} /></div>)}
     </div>
+
+    <ProgramGallery />
 
     <IntelligencePanel />
 

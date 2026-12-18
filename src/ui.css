@@ -836,3 +836,20 @@ button.body small { display: block; white-space: nowrap; overflow: hidden; text-
 .login-photos img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .login-photos figcaption { position: absolute; inset: auto 0 0; padding: 22px 10px 9px; font-size: 11.5px; font-weight: 700; color: #fff; background: linear-gradient(transparent, rgba(4, 16, 40, .85)); }
 @media (max-height: 820px) { .login-photos { grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: 520px; margin-top: 24px; } .login-photos figure { aspect-ratio: 1; } .login-photos figure:nth-child(even) { transform: translateY(14px); } }
+/* Program gallery (dashboard) */
+.t-gallery { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 170px; gap: 14px; margin: 0 0 20px; }
+.t-gal-card { position: relative; display: flex; align-items: flex-end; padding: 16px; border: 0; border-radius: 16px; overflow: hidden; text-align: left; color: #fff; cursor: pointer;
+  background: linear-gradient(135deg, #12306B, #0B1B3F) center / cover no-repeat; box-shadow: 0 10px 26px rgba(15, 23, 42, .12); transition: transform .18s ease, box-shadow .18s ease; }
+.t-gal-card:hover { transform: translateY(-2px); box-shadow: 0 16px 34px rgba(15, 23, 42, .2); }
+.t-gal-card.big { grid-column: span 2; grid-row: span 2; padding: 22px; }
+.t-gal-body { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.t-gal-card b { font-size: 16px; line-height: 1.2; color: #fff; }
+.t-gal-card.big b { font-size: 24px; }
+.t-gal-stats { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; color: #D6E0F2; }
+.t-gal-stats strong { color: #fff; font-size: 14px; }
+.t-gal-card.big .t-gal-stats { font-size: 13.5px; }
+.t-gal-card.big .t-gal-stats strong { font-size: 18px; }
+.t-gal-status { position: absolute; top: 12px; left: 12px; padding: 3px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700; background: rgba(15, 23, 42, .55); color: #E2E8F0; backdrop-filter: blur(4px); }
+.t-gal-status.on { background: rgba(16, 185, 129, .9); color: #fff; }
+@media (max-width: 1100px) { .t-gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(160px, auto); } .t-gal-card.big { grid-row: span 1; height: auto; min-height: 220px; } }
+@media (max-width: 560px) { .t-gallery { grid-template-columns: minmax(0, 1fr); } .t-gal-card.big { grid-column: auto; } }

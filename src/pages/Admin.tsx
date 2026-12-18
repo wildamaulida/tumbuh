@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { api, type SessionUser } from "../api";
 import { downloadExcel, downloadPdf } from "../exporters";
 import IntelligencePanel from "./Intelligence";
+import ProgramGallery from "./ProgramGallery";
 import { Icon, useApi, useData, useNav, Badge, Skeleton, ErrorNote, Empty, StatCard, Modal, Confirm, LineChart, Avatar, toast, rp, fmtNum, ProgramThumb, heroPhoto,
   STAGE_COLOR, RISK_TONE, type Filters } from "../core";
 
@@ -61,6 +62,7 @@ export function AdminDashboard() {
       <StatCard label="Petugas aktif" value={users ? activeOfficers : "–"} note={users && activeOfficers ? `±${Math.round(total / activeOfficers)} per petugas` : ""} icon="person" tone="green" onClick={() => nav.go("users")} />
       <StatCard label="Skor data bersih" value={dq ? pc(dq.summary.clean) : "–"} note={dq ? `${dq.summary.affected} perlu perbaikan` : ""} icon="shield" tone={dq && dq.summary.clean >= 85 ? "green" : "amber"} onClick={() => nav.go("quality")} />
     </div>
+    <ProgramGallery />
     <div className="t-grid-2 t-section">
       <section className="t-card">
         <div className="t-card-head"><div><h2>Perlu Ditinjau</h2></div></div>
